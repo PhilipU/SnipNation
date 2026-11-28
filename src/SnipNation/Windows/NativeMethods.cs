@@ -65,7 +65,7 @@ internal static class NativeMethods
     internal static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    internal static extern bool SetForegroundWindow(nint window);
+    private static extern bool SetForegroundWindow(nint window);
 
     [DllImport("user32.dll")]
     internal static extern bool IsWindowVisible(nint window);
@@ -151,5 +151,11 @@ internal static class NativeMethods
     {
         GetCursorPos(out var point);
         return new PixelPoint(point.X, point.Y);
+    }
+
+    internal static void RestoreFocus(nint window)
+    {
+        if (window != 0 && IsWindowVisible(window))
+            SetForegroundWindow(window);
     }
 }

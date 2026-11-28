@@ -283,13 +283,13 @@ public partial class App : Application
             _session = null;
             if (selection is not { } bounds)
             {
-                RestoreFocus(foreground);
+                NativeMethods.RestoreFocus(foreground);
                 return;
             }
 
             var image = snapshot.Crop(bounds);
             var copy = Images.CopyAsync(image);
-            RestoreFocus(foreground);
+            NativeMethods.RestoreFocus(foreground);
 
             string? status = null;
             try
@@ -311,7 +311,7 @@ public partial class App : Application
         catch (Exception error) when (Images.IsFileError(error) ||
                                        error is Win32Exception or InvalidOperationException or OverflowException or OutOfMemoryException)
         {
-            RestoreFocus(foreground);
+            NativeMethods.RestoreFocus(foreground);
             ShowCaptureResult(foreground, "Could not capture the screen.");
             Trace.TraceWarning("Capture: {0}", error.Message);
         }
@@ -328,14 +328,8 @@ public partial class App : Application
             _gallery.ShowStatus(status);
             _gallery.Present(activate: false, foreground);
             if (NativeMethods.GetForegroundWindow() == _gallery.Handle)
-                RestoreFocus(foreground);
+                NativeMethods.RestoreFocus(foreground);
         }
-    }
-
-    private static void RestoreFocus(nint foreground)
-    {
-        if (foreground != 0 && NativeMethods.IsWindowVisible(foreground))
-            NativeMethods.SetForegroundWindow(foreground);
     }
 
     private async Task LoadHistoryAsync(bool replace = false)

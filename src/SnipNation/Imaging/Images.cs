@@ -63,8 +63,7 @@ internal static class Images
         if (selection is not { } crop)
             return original;
 
-        if (crop.X < 0 || crop.Y < 0 || crop.IsEmpty ||
-            crop.Width > original.PixelWidth - crop.X || crop.Height > original.PixelHeight - crop.Y)
+        if (!crop.FitsWithin(original.PixelWidth, original.PixelHeight))
             throw new InvalidDataException("The crop is outside the original screenshot.");
 
         var image = new CroppedBitmap(original, new Int32Rect(crop.X, crop.Y, crop.Width, crop.Height));

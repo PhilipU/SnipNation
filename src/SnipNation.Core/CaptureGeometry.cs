@@ -20,6 +20,9 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
     public bool Contains(PixelPoint point) =>
         point.X >= X && point.X < Right && point.Y >= Y && point.Y < Bottom;
 
+    public bool FitsWithin(int width, int height) =>
+        X >= 0 && Y >= 0 && !IsEmpty && (long)X + Width <= width && (long)Y + Height <= height;
+
     public PixelRect Intersect(PixelRect other) =>
         FromEdges(Math.Max(X, other.X), Math.Max(Y, other.Y),
             Math.Min(Right, other.Right), Math.Min(Bottom, other.Bottom));

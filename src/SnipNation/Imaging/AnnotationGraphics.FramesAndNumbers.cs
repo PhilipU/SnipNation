@@ -99,19 +99,12 @@ internal static partial class AnnotationGraphics
         if (length < 0.01)
             return;
 
-        var pen = new Pen(brush, Math.Clamp(size * 0.075, 1.5, 5))
+        var pen = RoundedPen(brush, Math.Clamp(size * 0.075, 1.5, 5), style switch
         {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round,
-            DashCap = PenLineCap.Round,
-            LineJoin = PenLineJoin.Round,
-            DashStyle = style switch
-            {
-                ConnectorStyle.Dashed => DashStyles.Dash,
-                ConnectorStyle.Dotted => DashStyles.Dot,
-                _ => DashStyles.Solid
-            }
-        };
+            ConnectorStyle.Dashed => DashStyles.Dash,
+            ConnectorStyle.Dotted => DashStyles.Dot,
+            _ => DashStyles.Solid
+        });
         var radius = Math.Min(pen.Thickness * 1.6, length * 0.25);
         var ring = style is ConnectorStyle.Curved or ConnectorStyle.Dotted;
         var lineEnd = ring ? end - direction / length * radius : end;
