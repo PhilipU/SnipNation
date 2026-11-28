@@ -55,70 +55,72 @@
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
     </Window.Resources>
-    <StackPanel Margin="16" KeyboardNavigation.TabNavigation="Cycle">
-        <Border x:Name="PreviewFrame" Margin="0,0,0,12" Padding="4" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="5">
-            <Image x:Name="PreviewImage" Height="64" Stretch="Uniform" AutomationProperties.Name="Style preview" />
-        </Border>
-        <CheckBox x:Name="ImageBorderBox" Content="Border" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
-        <DockPanel Style="{StaticResource FieldRow}">
-            <Label x:Name="ColorLabel" Content="Color" Target="{Binding ElementName=ColorBox}" />
-            <ComboBox x:Name="ColorBox" SelectionChanged="StyleChanged">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="14" Height="14" VerticalAlignment="Center" CornerRadius="2" Margin="0,0,8,0"
-                                    Background="{Binding Swatch}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
-                            <TextBlock Text="{Binding Name}" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-        </DockPanel>
-        <DockPanel x:Name="SizeRow" Style="{StaticResource FieldRow}">
-            <Label x:Name="SizeLabel" Content="Width" Target="{Binding ElementName=SizeBox}" />
-            <ComboBox x:Name="SizeBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="ArrowShapeRow" Style="{StaticResource FieldRow}">
-            <Label Content="Arrow shape" Target="{Binding ElementName=ArrowShapeBox}" />
-            <ComboBox x:Name="ArrowShapeBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="FrameShapeRow" Style="{StaticResource FieldRow}">
-            <Label Content="Frame shape" Target="{Binding ElementName=FrameShapeBox}" />
-            <ComboBox x:Name="FrameShapeBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="PatternRow" Style="{StaticResource FieldRow}">
-            <Label Content="Pattern" Target="{Binding ElementName=PatternBox}" />
-            <ComboBox x:Name="PatternBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="OpacityRow" Style="{StaticResource FieldRow}">
-            <Label Content="Opacity" Target="{Binding ElementName=OpacityBox}" />
-            <ComboBox x:Name="OpacityBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="FontRow" Style="{StaticResource FieldRow}">
-            <Label Content="Font" Target="{Binding ElementName=FontBox}" />
-            <ComboBox x:Name="FontBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="NumberShapeRow" Style="{StaticResource FieldRow}">
-            <Label Content="Marker shape" Target="{Binding ElementName=NumberShapeBox}" />
-            <ComboBox x:Name="NumberShapeBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="ConnectorRow" Style="{StaticResource FieldRow}">
-            <Label Content="Connector" Target="{Binding ElementName=ConnectorBox}" />
-            <ComboBox x:Name="ConnectorBox" SelectionChanged="StyleChanged" />
-        </DockPanel>
-        <DockPanel x:Name="NumberRow" Style="{StaticResource FieldRow}">
-            <Label Content="Number" Target="{Binding ElementName=NumberBox}" />
-            <TextBox x:Name="NumberBox" MinHeight="30" VerticalContentAlignment="Center" TextChanged="StyleChanged" />
-        </DockPanel>
-        <TextBlock x:Name="NumberError" Text="Enter a whole number greater than zero." Visibility="Collapsed"
-                   Foreground="{StaticResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
-        <CheckBox x:Name="BoldBox" Content="Bold text" Checked="StyleChanged" Unchecked="StyleChanged" />
-        <CheckBox x:Name="OutlineBox" Content="Text outline" Checked="StyleChanged" Unchecked="StyleChanged" />
-        <CheckBox x:Name="ImageShadowBox" Content="Shadow" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
-        <CheckBox x:Name="DefaultBox" Content="Save as default for this preset" />
-        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,8,0,0">
-            <Button x:Name="ApplyStyleButton" Content="{editor:SvgIcon apply}" ToolTip="Apply style" IsDefault="True" Click="ApplyClicked" />
-            <Button Content="{editor:SvgIcon cancel}" ToolTip="Cancel" IsCancel="True" />
+    <Border Padding="16" Background="{StaticResource PaneBrush}">
+        <StackPanel KeyboardNavigation.TabNavigation="Cycle">
+            <Border x:Name="PreviewFrame" Margin="0,0,0,12" Padding="4" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="5">
+                <Image x:Name="PreviewImage" Height="64" Stretch="Uniform" AutomationProperties.Name="Style preview" />
+            </Border>
+            <CheckBox x:Name="ImageBorderBox" Content="Border" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
+            <DockPanel Style="{StaticResource FieldRow}">
+                <Label x:Name="ColorLabel" Content="Color" Target="{Binding ElementName=ColorBox}" />
+                <ComboBox x:Name="ColorBox" SelectionChanged="StyleChanged">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="14" Height="14" VerticalAlignment="Center" CornerRadius="2" Margin="0,0,8,0"
+                                        Background="{Binding Swatch}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
+                                <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel x:Name="SizeRow" Style="{StaticResource FieldRow}">
+                <Label x:Name="SizeLabel" Content="Width" Target="{Binding ElementName=SizeBox}" />
+                <ComboBox x:Name="SizeBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="ArrowShapeRow" Style="{StaticResource FieldRow}">
+                <Label Content="Arrow shape" Target="{Binding ElementName=ArrowShapeBox}" />
+                <ComboBox x:Name="ArrowShapeBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="FrameShapeRow" Style="{StaticResource FieldRow}">
+                <Label Content="Frame shape" Target="{Binding ElementName=FrameShapeBox}" />
+                <ComboBox x:Name="FrameShapeBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="PatternRow" Style="{StaticResource FieldRow}">
+                <Label Content="Pattern" Target="{Binding ElementName=PatternBox}" />
+                <ComboBox x:Name="PatternBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="OpacityRow" Style="{StaticResource FieldRow}">
+                <Label Content="Opacity" Target="{Binding ElementName=OpacityBox}" />
+                <ComboBox x:Name="OpacityBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="FontRow" Style="{StaticResource FieldRow}">
+                <Label Content="Font" Target="{Binding ElementName=FontBox}" />
+                <ComboBox x:Name="FontBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="NumberShapeRow" Style="{StaticResource FieldRow}">
+                <Label Content="Marker shape" Target="{Binding ElementName=NumberShapeBox}" />
+                <ComboBox x:Name="NumberShapeBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="ConnectorRow" Style="{StaticResource FieldRow}">
+                <Label Content="Connector" Target="{Binding ElementName=ConnectorBox}" />
+                <ComboBox x:Name="ConnectorBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="NumberRow" Style="{StaticResource FieldRow}">
+                <Label Content="Number" Target="{Binding ElementName=NumberBox}" />
+                <TextBox x:Name="NumberBox" MinHeight="30" VerticalContentAlignment="Center" TextChanged="StyleChanged" />
+            </DockPanel>
+            <TextBlock x:Name="NumberError" Text="Enter a whole number greater than zero." Visibility="Collapsed"
+                       Foreground="{StaticResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
+            <CheckBox x:Name="BoldBox" Content="Bold text" Checked="StyleChanged" Unchecked="StyleChanged" />
+            <CheckBox x:Name="OutlineBox" Content="Text outline" Checked="StyleChanged" Unchecked="StyleChanged" />
+            <CheckBox x:Name="ImageShadowBox" Content="Shadow" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
+            <CheckBox x:Name="DefaultBox" Content="Save as default for this preset" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="ApplyStyleButton" Content="{editor:SvgIcon apply}" ToolTip="Apply style" IsDefault="True" Click="ApplyClicked" />
+                <Button Content="{editor:SvgIcon cancel}" ToolTip="Cancel" IsCancel="True" />
+            </StackPanel>
         </StackPanel>
-    </StackPanel>
+    </Border>
 </Window>
