@@ -161,7 +161,9 @@ internal static class Images
         return bitmap;
     }
 
-    internal static async Task<bool> CopyAsync(BitmapSource image)
+    internal static Task<bool> CopyAsync(BitmapSource image) => SetClipboardAsync(() => Clipboard.SetImage(image));
+
+    internal static async Task<bool> SetClipboardAsync(Action write)
     {
         await ClipboardGate.WaitAsync();
         try
@@ -170,7 +172,7 @@ internal static class Images
             {
                 try
                 {
-                    Clipboard.SetImage(image);
+                    write();
                     return true;
                 }
                 catch (ExternalException)

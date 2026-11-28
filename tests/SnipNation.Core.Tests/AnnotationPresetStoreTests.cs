@@ -51,5 +51,28 @@ public sealed class AnnotationPresetStoreTests : IDisposable
         Assert.Equal(replacement, new AnnotationPresetStore(_root).Load(AnnotationKind.Text, 2));
     }
 
+    [Fact]
+    public void ExpandedPresetsKeepExistingSlotsAfterFourFixedStyles()
+    {
+        var defaults = new AnnotationPresetStore(_root);
+        var style = new AnnotationStyle(0xFFFF00FF, 6);
+        defaults.Save(AnnotationKind.Frame, 0, style);
+
+        Assert.Equal(style, defaults.Load(AnnotationKind.Frame, AnnotationPresetStore.IndexAt(4)));
+        Assert.Equal(9, AnnotationPresetStore.PositionOf(5));
+        Assert.Equal(12, AnnotationPresetStore.SlotCount);
+        for (var position = 0; position < AnnotationPresetStore.SlotCount; position++)
+        {
+            var index = AnnotationPresetStore.IndexAt(position);
+            Assert.Equal(position, AnnotationPresetStore.PositionOf(index));
+            Assert.Equal(position >= 4, AnnotationPresetStore.IsEditable(index));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => defaults.Save(AnnotationKind.Frame, AnnotationPresetStore.IndexAt(0), style));
+        var last = AnnotationPresetStore.IndexAt(11);
+        defaults.Save(AnnotationKind.Frame, last, style);
+        Assert.Equal(style, defaults.Load(AnnotationKind.Frame, last));
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

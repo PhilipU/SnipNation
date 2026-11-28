@@ -177,22 +177,25 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
     }, cancellationToken);
 
     [McpServerTool(Name = "list_presets", ReadOnly = true)]
-    [Description("List the six current presets for one annotation tool or for every annotation tool.")]
+    [Description("List the twelve presets for one annotation tool or for every annotation tool.")]
     public Task<CallToolResult> ListPresets(AnnotationKind? kind = null,
         CancellationToken cancellationToken = default) => OnDesktop(() =>
     {
         IEnumerable<AnnotationKind> kinds = kind is { } selected ? [selected] : ToolPresets.Kinds;
         var presets = kinds.SelectMany(tool => Enumerable.Range(0, AnnotationPresetStore.SlotCount)
+            .Select(AnnotationPresetStore.IndexAt)
             .Select(index => DescribePreset(tool, index, _presets.Get(tool, index)))).ToArray();
         return McpHost.Result(new { Presets = presets });
     }, cancellationToken);
 
     [McpServerTool(Name = "save_preset", Destructive = true, Idempotent = true)]
-    [Description("Apply style changes to an existing preset and save it for both the editor and MCP.")]
+    [Description("Apply style changes to a preset numbered 5 through 12 and save it for both the editor and MCP.")]
     public Task<CallToolResult> SavePreset(AnnotationKind kind, int preset, StylePatch style,
         CancellationToken cancellationToken = default) => OnDesktop(() =>
     {
         var index = ScreenshotEdits.PresetIndex(preset);
+        if (!AnnotationPresetStore.IsEditable(index))
+            throw new McpException("The first four presets are fixed. Choose a preset between 5 and 12.");
         var updated = style.Apply(_presets.Get(kind, index));
         _presets.Save(kind, index, updated);
         return McpHost.Result(DescribePreset(kind, index, updated));
@@ -300,7 +303,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
                 Annotations = edits.Annotations.Select((mark, index) => new
                 {
                     Index = index, mark.Kind, mark.Points,
-                    Preset = mark.PresetIndex + 1,
+                    Preset = mark.PresetIndex is { } slot ? (int?)(AnnotationPresetStore.PositionOf(slot) + 1) : null,
                     Text = mark.Kind == AnnotationKind.Text ? mark.Text : null,
                     Number = mark.Kind == AnnotationKind.Number ? (int?)mark.Number : null,
                     Image = mark.Image is { } pasted ? new { pasted.Width, pasted.Height, pasted.Rotation, pasted.Border, pasted.Shadow } : null,
@@ -318,7 +321,8 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
 
     private static object DescribePreset(AnnotationKind kind, int index, AnnotationStyle style) => new
     {
-        Kind = kind, Preset = index + 1, Description = ToolPresets.Describe(kind, index, style),
+        Kind = kind, Preset = AnnotationPresetStore.PositionOf(index) + 1,
+        Editable = AnnotationPresetStore.IsEditable(index), Description = ToolPresets.Describe(kind, index, style),
         Style = StylePatch.Describe(style)
     };
 

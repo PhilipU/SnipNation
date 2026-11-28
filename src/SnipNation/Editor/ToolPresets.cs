@@ -14,6 +14,14 @@ internal sealed class ToolPresets(string directory)
     private const uint Yellow = 0xFFFFCF22;
     private const uint Orange = 0xFFED8226;
     private const uint Purple = 0xFF9051D1;
+    private const uint Cyan = 0xFF00A5C4;
+    private const uint Pink = 0xFFDB468E;
+    private const uint Gray = 0xFF747A86;
+    private const uint Brown = 0xFF925F46;
+    private const uint Olive = 0xFF819B1E;
+    private const uint Black = 0xFF000000;
+
+    private static readonly uint[] BasicColors = [Red, Green, Yellow, Blue];
 
     private static readonly Lazy<StyleColor[]> Colors = new(() =>
     [
@@ -23,7 +31,12 @@ internal sealed class ToolPresets(string directory)
         new("Yellow", Yellow),
         new("Orange", Orange),
         new("Purple", Purple),
-        new("Black", 0xFF000000),
+        new("Cyan", Cyan),
+        new("Pink", Pink),
+        new("Gray", Gray),
+        new("Brown", Brown),
+        new("Olive", Olive),
+        new("Black", Black),
         new("Lime green", Brand.Argb("Accent")),
         new("Dark green", Brand.Argb("LightAccent")),
         new("Charcoal", Brand.Argb("Background")),
@@ -36,61 +49,74 @@ internal sealed class ToolPresets(string directory)
     {
         [AnnotationKind.Arrow] =
         [
-            new(Green, 4),
+            new(Green, 7),
             new(Blue, 4, Arrowhead: ArrowheadStyle.Curved),
             new(Red, 5, Arrowhead: ArrowheadStyle.Tapered),
             new(Yellow, 5, Arrowhead: ArrowheadStyle.Block),
             new(Orange, 3, Arrowhead: ArrowheadStyle.Open),
-            new(Purple, 3, Arrowhead: ArrowheadStyle.DoubleEnded)
+            new(Purple, 3, Arrowhead: ArrowheadStyle.DoubleEnded),
+            new(Cyan, 4, StrokePattern.Dashed),
+            new(Pink, 5, StrokePattern.Dotted, ArrowheadStyle.Open)
         ],
         [AnnotationKind.Line] =
         [
-            new(Green, 4),
+            new(Green, 2),
             new(Blue, 3, StrokePattern.Dashed),
             new(Red, 5, StrokePattern.Dotted),
             new(Yellow, 8),
             new(Orange, 4, StrokePattern.Dotted),
-            new(Purple, 6, StrokePattern.Dashed)
+            new(Purple, 6, StrokePattern.Dashed),
+            new(Cyan, 10),
+            new(Pink, 3, StrokePattern.Dashed)
         ],
         [AnnotationKind.Freehand] =
         [
-            new(Green, 4),
+            new(Green, 8),
             new(Blue, 2),
             new(Red, 6),
             new(Yellow, 8, StrokePattern.Dashed),
             new(Orange, 3, StrokePattern.Dotted),
-            new(Purple, 10)
+            new(Purple, 10),
+            new(Cyan, 3, StrokePattern.Dashed),
+            new(Pink, 2, StrokePattern.Dotted)
         ],
         [AnnotationKind.Highlight] =
         [
-            Highlight(Green), Highlight(Blue), Highlight(Red), Highlight(Yellow), Highlight(Orange), Highlight(Purple)
+            Highlight(Cyan), Highlight(Pink), Highlight(Gray), Highlight(Brown), Highlight(Orange), Highlight(Purple),
+            Highlight(Olive), Highlight(Black)
         ],
         [AnnotationKind.Text] =
         [
-            new(Green, 28),
+            new(Green, 34, Bold: true),
             new(Blue, 28, Font: AnnotationFont.Serif),
             new(Red, 28, Font: AnnotationFont.Monospace),
             new(Yellow, 28, Outline: true),
             new(Orange, 28, Font: AnnotationFont.Serif, Outline: true),
-            new(Purple, 28, Font: AnnotationFont.Monospace, Outline: true)
+            new(Purple, 28, Font: AnnotationFont.Monospace, Outline: true),
+            new(Cyan, 32, Bold: true, Font: AnnotationFont.Serif),
+            new(Pink, 32, Bold: true, Font: AnnotationFont.Monospace)
         ],
         [AnnotationKind.Frame] =
         [
-            new(Green, 4),
+            new(Green, 8),
             new(Blue, 4, Frame: FrameShape.RoundedRectangle),
             new(Red, 4, Frame: FrameShape.Circle),
             new(Yellow, 4, Frame: FrameShape.Cloud),
             new(Orange, 4, Frame: FrameShape.Ellipse),
-            new(Purple, 3, StrokePattern.Dashed)
+            new(Purple, 3, StrokePattern.Dashed),
+            new(Cyan, 3, StrokePattern.Dashed, Frame: FrameShape.RoundedRectangle),
+            new(Pink, 6, StrokePattern.Dotted, Frame: FrameShape.Cloud)
         ],
         [AnnotationKind.Number] =
         [
-            new(Green, 28),
+            new(Green, 34),
             new(Blue, 28, Marker: NumberShape.RoundedSquare, Connector: ConnectorStyle.Elbow),
             new(Red, 28, Marker: NumberShape.Diamond, Connector: ConnectorStyle.Arrow),
             new(Yellow, 28, Marker: NumberShape.Square, Connector: ConnectorStyle.Dashed),
             new(Orange, 28, Marker: NumberShape.Hexagon, Connector: ConnectorStyle.Curved),
-            new(Purple, 26, Marker: NumberShape.Pill, Connector: ConnectorStyle.Dotted)
+            new(Purple, 26, Marker: NumberShape.Pill, Connector: ConnectorStyle.Dotted),
+            new(Cyan, 30, Marker: NumberShape.Pill, Connector: ConnectorStyle.Arrow),
+            new(Pink, 28, Connector: ConnectorStyle.Elbow)
         ]
     };
     private readonly AnnotationPresetStore _store = new(directory);
@@ -102,6 +128,18 @@ internal sealed class ToolPresets(string directory)
     {
         if (!Defaults.TryGetValue(kind, out var defaults))
             throw new ArgumentOutOfRangeException(nameof(kind), "Choose an annotation tool with presets.");
+        if (index is < 0 or >= AnnotationPresetStore.SlotCount)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        if (!AnnotationPresetStore.IsEditable(index))
+        {
+            var color = BasicColors[AnnotationPresetStore.PositionOf(index)];
+            return kind switch
+            {
+                AnnotationKind.Highlight => Highlight(color),
+                AnnotationKind.Text or AnnotationKind.Number => new(color, 28),
+                _ => new(color, 4)
+            };
+        }
 
         try
         {
@@ -171,7 +209,7 @@ internal sealed class ToolPresets(string directory)
             AnnotationKind.Number => $"{NumberShapeLabel(style.Marker)}, {size}, {ConnectorLabel(style.Connector)}",
             _ => $"{size}, {style.Pattern}"
         };
-        return $"Preset {index + 1}, {color}, {details}";
+        return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {color}, {details}";
     }
 
     private static AnnotationStyle Highlight(uint color) => new((color & 0x00FFFFFF) | 0x73000000, 4);

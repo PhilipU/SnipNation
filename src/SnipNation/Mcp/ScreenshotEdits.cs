@@ -67,7 +67,7 @@ internal sealed record AnnotationPatch(
     [property: Description("Required for add. Keep the existing kind for update.")] AnnotationKind? Kind = null,
     [property: Description("Image pixels. Use two points for arrows, lines, highlights and frames, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
     ImagePoint[]? Points = null,
-    [property: Description("Preset number from 1 to 6. Defaults to 1 for an added annotation.")] int? Preset = null,
+    [property: Description("Preset number from 1 to 12. Defaults to 1 for an added annotation.")] int? Preset = null,
     StylePatch? Style = null,
     string? Text = null,
     [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null);
@@ -124,8 +124,8 @@ internal static class ScreenshotEdits
     internal static int PresetIndex(int preset)
     {
         if (preset is < 1 or > AnnotationPresetStore.SlotCount)
-            throw new McpException("Preset must be between 1 and 6.");
-        return preset - 1;
+            throw new McpException($"Preset must be between 1 and {AnnotationPresetStore.SlotCount}.");
+        return AnnotationPresetStore.IndexAt(preset - 1);
     }
 
     private static int CheckedIndex(int index, int count)
@@ -149,8 +149,9 @@ internal static class ScreenshotEdits
             throw new McpException("Annotation points must be inside the current image.");
 
         var points = patch.Points ?? previous?.Points ?? throw new McpException("Provide annotation points.");
-        var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? 0 : previous.PresetIndex;
-        var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? 0);
+        var defaultPreset = AnnotationPresetStore.IndexAt(0);
+        var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? defaultPreset : previous.PresetIndex;
+        var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? defaultPreset);
         style = patch.Style?.Apply(style) ?? style;
         var text = patch.Text ?? previous?.Text ?? "";
         var number = kind == AnnotationKind.Number ? patch.Number ?? previous?.Number ?? nextNumber : 0;
