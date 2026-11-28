@@ -29,7 +29,7 @@ internal static class Images
 
     internal static BitmapSource? ReadClipboardImage()
     {
-        if (Clipboard.TryGetData<Stream>("PNG", out var stream))
+        if (Clipboard.TryGetData<MemoryStream>("PNG", out var stream))
         {
             using (stream)
                 return DecodePng(stream);
