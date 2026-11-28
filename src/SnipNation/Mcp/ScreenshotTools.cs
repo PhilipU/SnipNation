@@ -243,8 +243,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         finally
         {
             _selecting = false;
-            if (foreground != 0 && NativeMethods.IsWindowVisible(foreground))
-                NativeMethods.SetForegroundWindow(foreground);
+            NativeMethods.RestoreFocus(foreground);
         }
     }
 

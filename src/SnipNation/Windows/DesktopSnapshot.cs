@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SnipNation.Core;
+using SnipNation.Imaging;
 using Screen = System.Windows.Forms.Screen;
 using static SnipNation.Windows.NativeMethods;
 
@@ -67,11 +68,7 @@ internal sealed class DesktopSnapshot(MonitorFrame[] frames, IReadOnlyList<Deskt
         foreach (var frame in frames)
         {
             if (selection.Intersect(frame.Bounds) == selection)
-            {
-                var crop = new CroppedBitmap(frame.Image, ToInt32Rect(selection.RelativeTo(frame.Bounds)));
-                crop.Freeze();
-                return crop;
-            }
+                return Images.Crop(frame.Image, selection.RelativeTo(frame.Bounds));
         }
 
         // Display gaps remain black in a rectangle spanning multiple monitors.

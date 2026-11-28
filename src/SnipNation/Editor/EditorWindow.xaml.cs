@@ -300,14 +300,9 @@ public partial class EditorWindow : Window
     private int FindAnnotation(Point point) =>
         Array.FindLastIndex(Annotations, mark => AnnotationGraphics.HitTest(mark, point, 5 / _scale.ScaleX));
 
-    private void Add(Annotation annotation) => Commit(_edits with { Annotations = [.. Annotations, annotation] });
+    private void Add(Annotation annotation) => Commit(_edits.Add(annotation));
 
-    private void ReplaceSelected(Annotation annotation)
-    {
-        var changed = (Annotation[])Annotations.Clone();
-        changed[_selected] = annotation;
-        Commit(_edits with { Annotations = changed });
-    }
+    private void ReplaceSelected(Annotation annotation) => Commit(_edits.ReplaceAt(_selected, annotation));
 
     private void DeleteSelection()
     {
@@ -315,7 +310,7 @@ public partial class EditorWindow : Window
             return;
         var index = _selected;
         _selected = -1;
-        Commit(_edits with { Annotations = Annotations.Where((_, position) => position != index).ToArray() });
+        Commit(_edits.RemoveAt(index));
     }
 
     private void Commit(CaptureEdits next)

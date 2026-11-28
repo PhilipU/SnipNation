@@ -95,22 +95,18 @@ internal static class ScreenshotEdits
             switch (operation)
             {
                 case { Action: EditAction.Add, Index: null, Annotation: { } patch, Region: null }:
-                    var annotation = BuildAnnotation(patch, null, edits.NextNumber, currentWidth, currentHeight, presets);
-                    edits = edits with { Annotations = [.. edits.Annotations, annotation] };
+                    edits = edits.Add(BuildAnnotation(patch, null, edits.NextNumber, currentWidth, currentHeight, presets));
                     break;
                 case { Action: EditAction.Update, Index: { } index, Annotation: { } patch, Region: null }:
-                    var updated = edits.Annotations.ToArray();
-                    var position = CheckedIndex(index, updated.Length);
-                    updated[position] = BuildAnnotation(patch, updated[position], edits.NextNumber, currentWidth, currentHeight, presets);
-                    edits = edits with { Annotations = updated };
+                    var position = CheckedIndex(index, edits.Annotations.Length);
+                    edits = edits.ReplaceAt(position,
+                        BuildAnnotation(patch, edits.Annotations[position], edits.NextNumber, currentWidth, currentHeight, presets));
                     break;
                 case { Action: EditAction.Remove, Index: { } index, Annotation: null, Region: null }:
-                    index = CheckedIndex(index, edits.Annotations.Length);
-                    edits = edits with { Annotations = [.. edits.Annotations.AsSpan(0, index), .. edits.Annotations.AsSpan(index + 1)] };
+                    edits = edits.RemoveAt(CheckedIndex(index, edits.Annotations.Length));
                     break;
                 case { Action: EditAction.Crop, Index: null, Annotation: null, Region: { } crop }:
-                    if (crop.IsEmpty || crop.X < 0 || crop.Y < 0 ||
-                        crop.Width > currentWidth - crop.X || crop.Height > currentHeight - crop.Y)
+                    if (!crop.FitsWithin(currentWidth, currentHeight))
                         throw new McpException("The crop must be inside the current image.");
                     edits = edits.CropTo(crop);
                     break;

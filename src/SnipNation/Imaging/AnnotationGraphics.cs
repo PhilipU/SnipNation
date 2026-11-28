@@ -18,19 +18,12 @@ internal static partial class AnnotationGraphics
         var points = annotation.Points;
         var start = ToPoint(points[0]);
         var brush = new SolidColorBrush(ToColor(annotation.Argb));
-        var pen = new Pen(brush, annotation.Size)
+        var pen = RoundedPen(brush, annotation.Size, annotation.Pattern switch
         {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round,
-            DashCap = PenLineCap.Round,
-            DashStyle = annotation.Pattern switch
-            {
-                StrokePattern.Dashed => DashStyles.Dash,
-                StrokePattern.Dotted => DashStyles.Dot,
-                _ => DashStyles.Solid
-            },
-            LineJoin = PenLineJoin.Round
-        };
+            StrokePattern.Dashed => DashStyles.Dash,
+            StrokePattern.Dotted => DashStyles.Dot,
+            _ => DashStyles.Solid
+        });
 
         switch (annotation.Kind)
         {
@@ -93,6 +86,15 @@ internal static partial class AnnotationGraphics
     internal static bool IsLight(Color color) => 299 * color.R + 587 * color.G + 114 * color.B >= 120_000;
 
     private static Point ToPoint(ImagePoint point) => new(point.X, point.Y);
+
+    private static Pen RoundedPen(Brush brush, double width, DashStyle dashStyle) => new(brush, width)
+    {
+        StartLineCap = PenLineCap.Round,
+        EndLineCap = PenLineCap.Round,
+        DashCap = PenLineCap.Round,
+        DashStyle = dashStyle,
+        LineJoin = PenLineJoin.Round
+    };
 
     private static void DrawText(DrawingContext context, Annotation annotation, SolidColorBrush brush, Point start)
     {
