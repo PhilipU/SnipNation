@@ -27,6 +27,8 @@ Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/l
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 
+Press **Ctrl+V** in the editor to paste an image. Drag the image to move it, its corners to resize it, or the round handle to rotate it. Hold **Shift** to keep its proportions while resizing. Right-click the image and choose **Settings** to add a border or shadow.
+
 To change the screenshot folder, right-click the tray icon and choose **Settings**. The gallery shows the screenshots in the chosen folder.
 
 Choose **Stable** or **Beta** under **Update channel** in **Settings**. Choose **Restart to update** from the tray menu when an update is ready.
@@ -57,6 +59,12 @@ Use a local MCP client to capture, annotate, and export screenshots for a guide.
 **Highlights and text**
 
 ![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-text.png)
+
+**Pasted images**
+
+![A pasted document excerpt selected in the editor with resize and rotation handles, a border, and a shadow](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-pasted-image.png)
+
+![Image settings with a live preview, border color and width, and shadow enabled](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/image-settings.png)
 
 **Tool presets**
 

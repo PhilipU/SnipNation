@@ -44,6 +44,7 @@ internal sealed class EditorSurface : FrameworkElement
         _moving = moving;
         _zoom = zoom;
         _cropSelection = cropSelection;
+        ClipToBounds = selection < 0 || annotations[selection].Image is null;
         InvalidateVisual();
     }
 
@@ -64,6 +65,11 @@ internal sealed class EditorSurface : FrameworkElement
             return;
 
         var selected = _moving && _preview is not null ? _preview : _annotations[_selection];
+        if (selected.Image is not null)
+        {
+            ImageTransform.DrawHandles(context, selected, _zoom);
+            return;
+        }
         var bounds = AnnotationGraphics.Create(selected).Bounds;
         if (bounds.IsEmpty)
             return;

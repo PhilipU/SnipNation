@@ -15,6 +15,12 @@ internal static partial class AnnotationGraphics
     {
         var group = new DrawingGroup();
         using var context = group.Open();
+        if (annotation.Image is { } image)
+        {
+            DrawPastedImage(context, annotation, image);
+            return group;
+        }
+
         var points = annotation.Points;
         var start = ToPoint(points[0]);
         var brush = new SolidColorBrush(ToColor(annotation.Argb));
@@ -54,6 +60,15 @@ internal static partial class AnnotationGraphics
 
     internal static bool HitTest(Annotation annotation, Point point, double tolerance)
     {
+        if (annotation.Image is not null)
+        {
+            var imageBounds = ImageBounds(annotation);
+            imageBounds.Inflate(tolerance, tolerance);
+            var inverse = ImageRotation(annotation);
+            inverse.Invert();
+            return imageBounds.Contains(inverse.Transform(point));
+        }
+
         var drawing = Create(annotation);
         var bounds = drawing.Bounds;
         if (bounds.IsEmpty)

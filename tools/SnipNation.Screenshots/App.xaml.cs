@@ -120,14 +120,16 @@ public partial class ScreenshotApp : Application
 
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
-        SavePresetPickers(drawing, presets, output, Enum.GetValues<AnnotationKind>()
+        SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
             .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
         SaveCaptureOverlay(firstPage, output);
-        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+        var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+        await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
+        if (ci)
         {
             await VerifyWindowSnap();
-            await VerifyEditorApply(text, presets);
+            await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
         }
     }
@@ -214,7 +216,7 @@ public partial class ScreenshotApp : Application
         }
     }
 
-    private static async Task VerifyEditorApply(CaptureFile capture, ToolPresets presets)
+    private static async Task VerifyEditorApply(CaptureFile capture, ToolPresets presets, Int32Rect sample)
     {
         var document = CaptureStore.ReadEdits(capture);
         var edits = document.Edits;
@@ -228,10 +230,9 @@ public partial class ScreenshotApp : Application
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var copied = Clipboard.GetImage();
-        var highlightPixel = new Int32Rect(50, 115, 1, 1);
         if (copied is null || copied.PixelWidth != expected.PixelWidth || copied.PixelHeight != expected.PixelHeight ||
-            !ReadPixel(copied, highlightPixel).SequenceEqual(ReadPixel(expected, highlightPixel)))
-            throw new InvalidOperationException("Apply did not copy the cropped and annotated image.");
+            !ReadPixel(copied, sample).SequenceEqual(ReadPixel(expected, sample)))
+            throw new InvalidOperationException("Apply did not copy the edited image.");
 
         Console.WriteLine("Verified that Apply copies the edited image and closes the editor.");
     }
@@ -446,7 +447,7 @@ public partial class ScreenshotApp : Application
         overlay.Close();
     }
 
-    private static BitmapSource DocumentPage(string heading)
+    private static BitmapSource DocumentPage(string heading, Brush? paper = null)
     {
         var image = new DrawingVisual();
         using (var drawing = image.RenderOpen())
@@ -454,7 +455,7 @@ public partial class ScreenshotApp : Application
             var ink = new SolidColorBrush(Color.FromRgb(43, 55, 75));
             var title = new SolidColorBrush(Color.FromRgb(107, 58, 70));
             var rule = new SolidColorBrush(Color.FromRgb(199, 182, 167));
-            drawing.DrawRectangle(Paper, null, new Rect(0, 0, PageWidth, PageHeight));
+            drawing.DrawRectangle(paper ?? Paper, null, new Rect(0, 0, PageWidth, PageHeight));
             WriteText(drawing, heading, 35, title, 44, FontWeights.Bold);
             drawing.DrawLine(new Pen(rule, 1), new Point(62, 100), new Point(698, 100));
             WriteText(drawing, "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
