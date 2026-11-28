@@ -31,7 +31,7 @@ public partial class ScreenshotApp
             Images.SavePng(excerpt, png);
             png.Position = 0;
             Clipboard.SetDataObject(new DataObject("PNG", png), copy: true);
-            Click(editor, "PasteImageButton");
+            Click(editor, "PasteButton");
         }
         else
             editor.InsertImage(excerpt);

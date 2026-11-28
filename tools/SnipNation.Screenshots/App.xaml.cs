@@ -92,8 +92,8 @@ public partial class ScreenshotApp : Application
         var text = store.SaveCapture(stream => Images.SavePng(secondPage, stream));
         var textEdits = new CaptureEdits(
         [
-            presets.Get(AnnotationKind.Highlight, 3)
-                .CreateAnnotation(AnnotationKind.Highlight, [new(61, 122), new(305, 146)], 3),
+            presets.Get(AnnotationKind.Highlight, AnnotationPresetStore.IndexAt(2))
+                .CreateAnnotation(AnnotationKind.Highlight, [new(61, 122), new(305, 146)], AnnotationPresetStore.IndexAt(2)),
             presets.Get(AnnotationKind.Text, 4).CreateAnnotation(AnnotationKind.Text, [new(62, 382)], 4, "Summarize this section.")
         ]).CropTo(new PixelRect(18, 16, 724, 416));
         CaptureStore.SaveEdits(text, textEdits);
@@ -128,6 +128,7 @@ public partial class ScreenshotApp : Application
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
         if (ci)
         {
+            await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
@@ -307,6 +308,7 @@ public partial class ScreenshotApp : Application
         var panel = (Border)editor.FindName("PresetPanel");
         var buttons = (UniformGrid)editor.FindName("PresetButtons");
         var viewport = (ScrollViewer)editor.FindName("Viewport");
+        uint[] colors = [0xFFDE3749, 0xFF278747, 0xFFFFCF22, 0xFF2D70E8];
         foreach (var kind in kinds)
         {
             var tool = (RadioButton)editor.FindName($"{kind}Tool");
@@ -314,12 +316,17 @@ public partial class ScreenshotApp : Application
             tool.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if (!panel.IsVisible || buttons.Children.Count != AnnotationPresetStore.SlotCount ||
                 buttons.Children.Cast<Button>().Any(button => button.Content is not Image { Source: not null }))
-                throw new InvalidOperationException($"The {kind} tool did not show six preset previews.");
+                throw new InvalidOperationException($"The {kind} tool did not show twelve preset previews.");
 
-            editor.UpdateLayout();
-            var top = panel.TranslatePoint(new Point(), viewport).Y;
-            if (top < 0 || top + panel.ActualHeight > viewport.ActualHeight)
-                throw new InvalidOperationException($"The {kind} preset picker overlaps the editor controls.");
+            for (var position = 0; position < colors.Length; position++)
+            {
+                var size = kind is AnnotationKind.Text or AnnotationKind.Number ? 28 : 4;
+                var color = kind == AnnotationKind.Highlight ? (colors[position] & 0x00FFFFFF) | 0x73000000 : colors[position];
+                var index = (int)((Button)buttons.Children[position]).Tag;
+                if (presets.Get(kind, index) != new AnnotationStyle(color, size) || AnnotationPresetStore.IsEditable(index))
+                    throw new InvalidOperationException($"The {kind} tool is missing its basic style in position {position + 1}.");
+            }
+            CheckPickerBounds();
 
             var file = kind switch
             {
@@ -333,7 +340,7 @@ public partial class ScreenshotApp : Application
             if (file is not null)
                 SaveView(editor, output, file);
 
-            ((Button)buttons.Children[1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ((Button)buttons.Children[buttons.Children.Count - 1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if (panel.IsVisible)
                 throw new InvalidOperationException($"The {kind} preset picker stayed open after selection.");
 
@@ -346,7 +353,24 @@ public partial class ScreenshotApp : Application
                 settings.Close();
             }
         }
+
+        editor.Width = editor.MinWidth;
+        editor.Height = editor.MinHeight;
+        editor.UpdateLayout();
+        var arrow = (RadioButton)editor.FindName("ArrowTool");
+        arrow.IsChecked = true;
+        arrow.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        CheckPickerBounds();
         editor.Close();
+
+        void CheckPickerBounds()
+        {
+            editor.UpdateLayout();
+            var origin = panel.TranslatePoint(new Point(), viewport);
+            if (!panel.IsVisible || origin.X < 0 || origin.Y < 0 || origin.X + panel.ActualWidth > viewport.ActualWidth ||
+                origin.Y + panel.ActualHeight > viewport.ActualHeight)
+                throw new InvalidOperationException("The preset picker overlaps the editor controls.");
+        }
     }
 
     private static Window ShowDocument(BitmapSource page)

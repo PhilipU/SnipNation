@@ -53,7 +53,9 @@ public partial class EditorWindow : Window
         _surface.MouseLeftButtonUp += EndGesture;
         var settings = new MenuItem { Header = "Settings" };
         settings.Click += EditAnnotationStyle;
-        _surface.ContextMenu = new ContextMenu { Items = { settings } };
+        var copy = new MenuItem { Header = "Copy element", InputGestureText = "Ctrl+C" };
+        copy.Click += async (_, _) => await CopySelectionAsync();
+        _surface.ContextMenu = new ContextMenu { Items = { settings, copy } };
         _surface.ContextMenuOpening += AnnotationMenuOpening;
         _surface.LostMouseCapture += (_, _) =>
         {
@@ -98,7 +100,7 @@ public partial class EditorWindow : Window
         ClearGesture();
         ClosePresets();
         _tool = Enum.TryParse<AnnotationKind>((string?)((RadioButton)sender).Tag, out var kind) ? kind : null;
-        _activePreset = 0;
+        _activePreset = AnnotationPresetStore.IndexAt(0);
         _selected = -1;
         UpdateCursor();
         UpdateView();
@@ -469,12 +471,16 @@ public partial class EditorWindow : Window
             switch (e.Key)
             {
                 case Key.S: Save(); break;
-                case Key.C: _ = CopyAsync(); break;
-                case Key.V: PasteImage(); break;
+                case Key.C: _ = CopySelectionAsync(); break;
+                case Key.V: Paste(); break;
                 case Key.Z: Restore(_undo, _redo); break;
                 case Key.Y: Restore(_redo, _undo); break;
                 default: return;
             }
+        }
+        else if (e.Key == Key.C && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            _ = CopyAsync();
         }
         else if (e.Key == Key.Enter && IsCropping && _cropSelection is not null && _anchor is null)
         {

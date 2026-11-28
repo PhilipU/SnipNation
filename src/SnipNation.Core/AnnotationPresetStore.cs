@@ -4,7 +4,16 @@ namespace SnipNation.Core;
 
 public sealed class AnnotationPresetStore(string root)
 {
-    public const int SlotCount = 6;
+    public const int SlotCount = 12;
+    private const int FixedCount = 4;
+    private const int EditableCount = SlotCount - FixedCount;
+
+    // Display the fixed presets first while keeping existing stored preset indexes.
+    public static int IndexAt(int position) => position < FixedCount ? position + EditableCount : position - FixedCount;
+
+    public static int PositionOf(int index) => index < EditableCount ? index + FixedCount : index - EditableCount;
+
+    public static bool IsEditable(int index) => index is >= 0 and < EditableCount;
 
     public AnnotationStyle? Load(AnnotationKind kind, int index)
     {
@@ -36,8 +45,8 @@ public sealed class AnnotationPresetStore(string root)
     {
         if (!Enum.IsDefined(kind))
             throw new ArgumentOutOfRangeException(nameof(kind));
-        if (index is < 0 or >= SlotCount)
-            throw new ArgumentOutOfRangeException(nameof(index));
+        if (!IsEditable(index))
+            throw new ArgumentOutOfRangeException(nameof(index), "Choose an editable preset.");
         return Path.Combine(root, FormattableString.Invariant($"{kind}-{index + 1}.json"));
     }
 }

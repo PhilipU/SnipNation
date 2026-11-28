@@ -41,8 +41,8 @@ Use the **create_guide** prompt with a goal and an output folder, or ask your cl
 | `edit_screenshot` | Add, update, and remove annotations, crop, or reset to the original. Apply changes in a single batch. |
 | `copy_screenshot` | Copy the edited screenshot or original to the Windows clipboard. |
 | `export_screenshot` | Save the edited image or original at full resolution as PNG or JPEG. |
-| `list_presets` | Read the six style presets for each annotation tool. |
-| `save_preset` | Save changes to a preset for later use in MCP and the editor. |
+| `list_presets` | Read the twelve style presets for each annotation tool. |
+| `save_preset` | Save changes to a preset numbered 5 through 12 for later use in MCP and the editor. |
 | `get_workspace` | Read the current and default screenshot folders. |
 | `set_capture_folder` | Change the screenshot folder shared with the tray gallery. |
 | `open_editor` | Open an existing screenshot in the Windows editor. |
@@ -51,6 +51,6 @@ Use the **create_guide** prompt with a goal and an output folder, or ask your cl
 
 Capture positions use desktop pixels. Displays to the left of or above the primary display can have negative coordinates. Edit positions use pixels from the top-left corner of the current image. Preview metadata includes both preview and source dimensions for translating positions after downscaling.
 
-Add a number with one point for the badge or two points for a badge and connector target. Text uses one point. Arrows, lines, highlights, and frames use two points. Freehand accepts two or more. Presets use numbers 1 through 6. Updates and removals use the zero-based annotation indexes returned by the server.
+Add a number with one point for the badge or two points for a badge and connector target. Text uses one point. Arrows, lines, highlights, and frames use two points. Freehand accepts two or more. Presets use numbers 1 through 12 in editor order. Presets 1 through 4 are fixed. Existing custom presets appear as 5 through 10. Updates and removals use the zero-based annotation indexes returned by the server.
 
 An edit batch uses the revision of the saved screenshot. If it changed elsewhere, call `get_screenshot` and review the new edits before retrying. Each operation uses the state produced by the preceding operations. The full-resolution original is kept when edits or a crop are saved.

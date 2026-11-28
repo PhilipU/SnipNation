@@ -20,14 +20,16 @@ Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/l
 
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **Screenshot**.
 2. Click an outlined window or drag to capture an area. Hover over the exposed part of a main window to capture it with its pop-up. Press **Esc** to cancel.
-3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Select an annotation tool on the left and choose one of its six presets.
-4. Right-click an annotation and choose **Settings** to change its style. Select **Save as default for this preset** to replace the preset for future annotations.
+3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Each annotation tool has 12 presets. The first row shows the basic red, green, yellow, and blue styles.
+4. Right-click an annotation and choose **Settings** to change its style. For presets 5 through 12, **Save as default for this preset** saves the style for future annotations.
 5. To crop, choose **Crop image** at the top, drag over the area to keep, and press **Enter**.
-6. Press **Ctrl+S** to save your edits or **Ctrl+C** to copy the edited image. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
+6. Press **Ctrl+S** to save your edits or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 
-Press **Ctrl+V** in the editor to paste an image. Drag the image to move it, its corners to resize it, or the round handle to rotate it. Hold **Shift** to keep its proportions while resizing. Right-click the image and choose **Settings** to add a border or shadow.
+Select an element and press **Ctrl+C** to copy it. Press **Ctrl+V** to paste it as an editable element in the same or another screenshot. **Ctrl+V** also pastes images from other apps.
+
+Drag a pasted image to move it, its corners to resize it, or the round handle to rotate it. Hold **Shift** to keep its proportions while resizing. Right-click the image and choose **Settings** to add a border or shadow.
 
 To change the screenshot folder, right-click the tray icon and choose **Settings**. The gallery shows the screenshots in the chosen folder.
 
@@ -68,14 +70,14 @@ Use a local MCP client to capture, annotate, and export screenshots for a guide.
 
 **Tool presets**
 
-![Arrow tool with six colors and shapes, including a curved arrow and a tapered arrow](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-arrow.png)
+![Twelve arrow presets with basic filled arrows in red, green, yellow, and blue along the first row](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-arrow.png)
 
-![Highlight tool with six solid color swatches](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-highlight.png)
+![Highlight tool with twelve color swatches](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-highlight.png)
 
 ![Text tool with sans serif, serif, and monospace samples, each with a plain and outlined version](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-text.png)
 
-![Frame tool with rectangle, rounded rectangle, circle, cloud, ellipse, and dashed rectangle presets](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-frame.png)
+![Frame presets with plain rectangles on the first row and rounded rectangles, circles, clouds, and ellipses below](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-frame.png)
 
-![Numbering tool with six marker shapes and connectors above a document with numbered steps](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-number.png)
+![Numbering tool with twelve color, marker shape, and connector presets above a document with numbered steps](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-number.png)
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)

@@ -97,12 +97,13 @@ try {
     $originalPath = Join-Path (Join-Path $folder $id) 'original.png'
     $originalHash = (Get-FileHash -LiteralPath $originalPath).Hash
     Assert-Result ((Invoke-Tool 'list_screenshots').structuredContent.screenshots[0].id -eq $id) 'The capture is missing from the gallery.'
-    Assert-Result ((Invoke-Tool 'list_presets' @{ kind = 'frame' }).structuredContent.presets.Count -eq 6) 'The frame presets are unavailable.'
-    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 42) 'The preset list should contain all seven drawing tools.'
+    $framePresets = (Invoke-Tool 'list_presets' @{ kind = 'frame' }).structuredContent.presets
+    Assert-Result ($framePresets.Count -eq 12 -and $framePresets[11].preset -eq 12 -and $framePresets[11].editable) 'The frame presets are unavailable.'
+    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 84) 'The preset list should contain twelve presets for each tool.'
 
     $operations = @(
         @{ action = 'crop'; region = @{ x = 10; y = 10; width = 280; height = 170 } }
-        @{ action = 'add'; annotation = @{ kind = 'frame'; preset = 2; points = @(@{ x = 50; y = 42 }, @{ x = 185; y = 105 }); style = @{ color = '#4D6CEE' } } }
+        @{ action = 'add'; annotation = @{ kind = 'frame'; preset = 12; points = @(@{ x = 50; y = 42 }, @{ x = 185; y = 105 }); style = @{ color = '#4D6CEE' } } }
         @{ action = 'add'; annotation = @{ kind = 'number'; points = @(@{ x = 24; y = 40 }, @{ x = 53; y = 50 }) } }
         @{ action = 'add'; annotation = @{ kind = 'arrow'; points = @(@{ x = 210; y = 76 }, @{ x = 190; y = 76 }); style = @{ arrowhead = 'curved' } } }
         @{ action = 'add'; annotation = @{ kind = 'line'; points = @(@{ x = 50; y = 110 }, @{ x = 185; y = 110 }) } }
@@ -114,6 +115,7 @@ try {
     Test-Preview $edited 280 170
     $document = $edited.structuredContent.screenshot
     Assert-Result ($document.annotations.Count -eq 7 -and $document.nextNumber -eq 2) 'The annotations were not saved.'
+    Assert-Result ($document.annotations[0].preset -eq 12) 'The twelfth preset was not saved with the annotation.'
     Assert-Result ($document.annotations[0].style.color -eq '#FF4D6CEE') 'The custom color was not applied.'
 
     $changes = @(

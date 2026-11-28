@@ -22,15 +22,16 @@ public partial class EditorWindow
 
         _presetAnchor = (RadioButton)sender;
         PresetButtons.Children.Clear();
-        for (var index = 0; index < AnnotationPresetStore.SlotCount; index++)
+        for (var position = 0; position < AnnotationPresetStore.SlotCount; position++)
         {
+            var index = AnnotationPresetStore.IndexAt(position);
             var style = _presets.Get(kind, index);
             var label = ToolPresets.Describe(kind, index, style);
             var button = new Button
             {
                 Style = (Style)FindResource("BrandButton"),
-                Width = 100,
-                Height = 64,
+                MaxWidth = 100,
+                MaxHeight = 64,
                 Margin = new Thickness(3),
                 Padding = new Thickness(4),
                 Content = new Image { Source = AnnotationPreview.Render(kind, style) },
@@ -46,7 +47,7 @@ public partial class EditorWindow
 
         PresetPanel.Visibility = Visibility.Visible;
         PositionPresets();
-        ((Button)PresetButtons.Children[_activePreset]).Focus();
+        ((Button)PresetButtons.Children[AnnotationPresetStore.PositionOf(_activePreset)]).Focus();
     }
 
     private void PresetClicked(object sender, RoutedEventArgs e)
@@ -72,14 +73,17 @@ public partial class EditorWindow
         if (_presetAnchor is not { } anchor)
             return;
 
+        const double inset = 8;
+        var viewport = Viewport.TranslatePoint(new Point(), PresetLayer);
+        PresetPanel.MaxWidth = Math.Max(0, Viewport.ActualWidth - 2 * inset);
+        PresetPanel.MaxHeight = Math.Max(0, Viewport.ActualHeight - 2 * inset);
         PresetPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var origin = anchor.TranslatePoint(new Point(anchor.ActualWidth + 12, 0), PresetLayer);
         var size = PresetPanel.DesiredSize;
-        var viewportTop = Viewport.TranslatePoint(new Point(), PresetLayer).Y;
-        var top = viewportTop + 8;
-        var bottom = viewportTop + Viewport.ActualHeight - 8;
-        Canvas.SetLeft(PresetPanel, Math.Clamp(origin.X, 8, Math.Max(8, PresetLayer.ActualWidth - size.Width - 8)));
-        Canvas.SetTop(PresetPanel, Math.Clamp(origin.Y, top, Math.Max(top, bottom - size.Height)));
+        var left = viewport.X + inset;
+        var top = viewport.Y + inset;
+        Canvas.SetLeft(PresetPanel, Math.Clamp(origin.X, left, Math.Max(left, left + PresetPanel.MaxWidth - size.Width)));
+        Canvas.SetTop(PresetPanel, Math.Clamp(origin.Y, top, Math.Max(top, top + PresetPanel.MaxHeight - size.Height)));
     }
 
     private void EditorMouseDown(object sender, MouseButtonEventArgs e)

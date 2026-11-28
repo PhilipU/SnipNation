@@ -42,7 +42,7 @@
                         <Button x:Name="ApplyEditsButton" Content="{editor:SvgIcon save-apply}" Click="ApplyEditsClicked"
                                 ToolTip="Apply (save, copy, and close)" Background="{StaticResource AccentBrush}"
                                 Foreground="{StaticResource PaneBrush}" BorderBrush="{StaticResource AccentBrush}" />
-                        <Button Content="{editor:SvgIcon copy}" ToolTip="Copy image (Ctrl+C)" Click="CopyClicked" />
+                        <Button Content="{editor:SvgIcon copy}" ToolTip="Copy screenshot (Ctrl+Shift+C)" Click="CopyClicked" />
                     </StackPanel>
                     <TextBlock x:Name="StatusText" Grid.Column="1" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed"
                                Foreground="{StaticResource MutedInkBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
@@ -75,8 +75,7 @@
                                      Content="{editor:SvgIcon frame}" ToolTip="Frame" />
                         <RadioButton x:Name="NumberTool" GroupName="Tool" Tag="Number" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon number}" ToolTip="Numbering" />
-                        <Button x:Name="PasteImageButton" Content="{editor:SvgIcon paste-image}" ToolTip="Paste image (Ctrl+V)"
-                                Click="PasteImageClicked" />
+                        <Button x:Name="PasteButton" Content="{editor:SvgIcon paste}" ToolTip="Paste (Ctrl+V)" Click="PasteClicked" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -97,7 +96,7 @@
                 <Border.Effect>
                     <DropShadowEffect Color="{StaticResource BrandBackground}" BlurRadius="18" ShadowDepth="5" Opacity="0.75" />
                 </Border.Effect>
-                <UniformGrid x:Name="PresetButtons" Columns="3" Rows="2" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                <UniformGrid x:Name="PresetButtons" Columns="4" Rows="3" KeyboardNavigation.DirectionalNavigation="Cycle" />
             </Border>
         </Canvas>
     </Grid>

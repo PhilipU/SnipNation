@@ -34,7 +34,8 @@ public partial class AnnotationStyleDialog : Window
         NumberShapeRow.Visibility = numberVisibility;
         ConnectorRow.Visibility = numberVisibility;
         NumberRow.Visibility = numberVisibility;
-        DefaultBox.Visibility = annotation.PresetIndex.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        DefaultBox.Visibility = annotation.PresetIndex is { } index && AnnotationPresetStore.IsEditable(index)
+            ? Visibility.Visible : Visibility.Collapsed;
         SizeLabel.Content = annotation.Kind switch
         {
             AnnotationKind.Text => "Font size",
