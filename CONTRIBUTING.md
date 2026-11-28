@@ -18,7 +18,7 @@ On Windows, run `./tools/Test-Mcp.ps1` after a Release build to verify the stdio
 
 GitHub Actions renders the capture, gallery, editor, and settings views on Windows 11. It also captures the gallery and editor on the Windows desktop with the taskbar visible. Download **snipnation-screenshots** from a pull request's **Build and test** run to review the current images. Successful builds of `main` publish those images to `readme-screenshots`.
 
-When an interface change affects a screenshot, check the result and update the sample content in `tools/SnipNation.Screenshots` if needed. Use the Lorem Ipsum document with its own paper and ink colors. Show the toolbar and the resulting annotations, including the open preset pickers for Arrow, Highlight, Text, Frame, and Numbering.
+When an interface change affects a screenshot, check the result and update the sample content in `tools/SnipNation.Screenshots` if needed. Use the Lorem Ipsum document with its own paper and ink colors. Show the toolbar and the resulting annotations, including the open preset pickers for Arrow, Highlight, Text, Frame, and Numbering. Show the handles and settings for a pasted document excerpt.
 
 To produce the same images on Windows after building, run the following command.
 

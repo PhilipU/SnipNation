@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
@@ -10,6 +12,7 @@ namespace SnipNation.Imaging;
 internal static class Images
 {
     private static readonly SemaphoreSlim ClipboardGate = new(1, 1);
+    private static readonly ConditionalWeakTable<byte[], BitmapSource?> PastedBitmaps = new();
 
     internal static BitmapSource Read(string path, int decodeWidth = 0)
     {
@@ -22,6 +25,37 @@ internal static class Images
         bitmap.EndInit();
         bitmap.Freeze();
         return bitmap;
+    }
+
+    internal static BitmapSource? ReadClipboardImage()
+    {
+        if (Clipboard.TryGetData<Stream>("PNG", out var stream))
+        {
+            using (stream)
+                return DecodePng(stream);
+        }
+        return Clipboard.GetImage();
+    }
+
+    internal static BitmapSource? ReadPastedImage(PastedImage image) => PastedBitmaps.GetValue(image.Png, static png =>
+    {
+        try
+        {
+            using var stream = new MemoryStream(png, writable: false);
+            return DecodePng(stream);
+        }
+        catch (Exception error) when (IsFileError(error) || error is ArgumentException or InvalidOperationException)
+        {
+            Trace.TraceWarning("Read pasted image: {0}", error.Message);
+            return null;
+        }
+    });
+
+    private static BitmapSource DecodePng(Stream stream)
+    {
+        var image = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+        image.Freeze();
+        return image;
     }
 
     internal static ImageSource ReadPreview(CaptureFile capture)

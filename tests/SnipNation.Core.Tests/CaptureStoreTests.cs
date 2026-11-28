@@ -61,6 +61,29 @@ public sealed class CaptureStoreTests : IDisposable
     }
 
     [Fact]
+    public void AStyledPastedImageRoundTripsAndMovesWithTheCrop()
+    {
+        var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGMUSjmxioGBgQEAC2AB6m5V1U8AAAAASUVORK5CYII=");
+        var image = new PastedImage(png, 30, 15, Rotation: -25, Border: true, Shadow: true);
+        var overlay = new Annotation(AnnotationKind.Image, [new(45, 35)], 0xFF15171C, 3, Image: image);
+        var edits = new CaptureEdits([overlay]).CropTo(new PixelRect(10, 5, 120, 80));
+
+        CaptureStore.SaveEdits(capture, edits);
+        var restored = CaptureStore.LoadEdits(capture);
+        var mark = Assert.Single(restored.Annotations);
+        var restoredImage = Assert.IsType<PastedImage>(mark.Image);
+        Assert.Equal(AnnotationKind.Image, mark.Kind);
+        Assert.Equal(new ImagePoint(35, 30), Assert.Single(mark.Points));
+        Assert.Equal(overlay.Style, mark.Style);
+        Assert.Equal(image, restoredImage with { Png = png });
+        Assert.Equal(png, restoredImage.Png);
+        Assert.Equal(edits.Crop, restored.Crop);
+        Assert.Equal("original", File.ReadAllText(capture.OriginalPath));
+    }
+
+    [Fact]
     public void CroppingAnExistingCaptureKeepsItsAnnotationsAligned()
     {
         var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));

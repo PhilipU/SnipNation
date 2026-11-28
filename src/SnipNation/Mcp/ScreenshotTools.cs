@@ -181,7 +181,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
     public Task<CallToolResult> ListPresets(AnnotationKind? kind = null,
         CancellationToken cancellationToken = default) => OnDesktop(() =>
     {
-        var kinds = kind is { } selected ? [selected] : Enum.GetValues<AnnotationKind>();
+        IEnumerable<AnnotationKind> kinds = kind is { } selected ? [selected] : ToolPresets.Kinds;
         var presets = kinds.SelectMany(tool => Enumerable.Range(0, AnnotationPresetStore.SlotCount)
             .Select(index => DescribePreset(tool, index, _presets.Get(tool, index)))).ToArray();
         return McpHost.Result(new { Presets = presets });
@@ -303,6 +303,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
                     Preset = mark.PresetIndex + 1,
                     Text = mark.Kind == AnnotationKind.Text ? mark.Text : null,
                     Number = mark.Kind == AnnotationKind.Number ? (int?)mark.Number : null,
+                    Image = mark.Image is { } pasted ? new { pasted.Width, pasted.Height, pasted.Rotation, pasted.Border, pasted.Shadow } : null,
                     Style = StylePatch.Describe(mark.Style)
                 }).ToArray()
             },

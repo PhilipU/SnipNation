@@ -141,6 +141,8 @@ internal static class ScreenshotEdits
         var kind = patch.Kind ?? previous?.Kind ?? throw new McpException("Choose an annotation kind.");
         if (previous is not null && kind != previous.Kind)
             throw new McpException("To change an annotation kind, remove it and add a new one.");
+        if (kind == AnnotationKind.Image && (previous?.Image is null || patch.Preset is not null))
+            throw new McpException("Paste images in the editor. Pasted images do not use presets.");
 
         if (patch.Points is { } supplied && supplied.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
             point.X < 0 || point.Y < 0 || point.X > width || point.Y > height))
@@ -156,6 +158,8 @@ internal static class ScreenshotEdits
             throw new McpException("Provide text for the text annotation.");
 
         var result = style.CreateAnnotation(kind, points, preset, text, number);
+        if (previous?.Image is { } image)
+            result = result with { Image = image };
         if (!CaptureStore.IsValidAnnotation(result))
             throw new McpException("Check the annotation point count, style, and step number for the chosen kind.");
         return result;

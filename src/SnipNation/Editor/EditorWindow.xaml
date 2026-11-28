@@ -60,7 +60,7 @@
                               Padding="6,6" AutomationProperties.Name="Annotation tools">
                     <StackPanel>
                         <RadioButton x:Name="SelectTool" GroupName="Tool" Tag="Select" IsChecked="True" Checked="ToolChecked"
-                                     Content="{editor:SvgIcon select}" ToolTip="Select annotation" />
+                                     Content="{editor:SvgIcon select}" ToolTip="Select annotation or image" />
                         <RadioButton x:Name="ArrowTool" GroupName="Tool" Tag="Arrow" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon arrow}" ToolTip="Arrow" />
                         <RadioButton x:Name="LineTool" GroupName="Tool" Tag="Line" Checked="ToolChecked" Click="ToolClicked"
@@ -75,6 +75,8 @@
                                      Content="{editor:SvgIcon frame}" ToolTip="Frame" />
                         <RadioButton x:Name="NumberTool" GroupName="Tool" Tag="Number" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon number}" ToolTip="Numbering" />
+                        <Button x:Name="PasteImageButton" Content="{editor:SvgIcon paste-image}" ToolTip="Paste image (Ctrl+V)"
+                                Click="PasteImageClicked" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>

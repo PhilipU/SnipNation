@@ -56,11 +56,12 @@
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
     </Window.Resources>
     <StackPanel Margin="16" KeyboardNavigation.TabNavigation="Cycle">
-        <Border Margin="0,0,0,12" Padding="4" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="5">
+        <Border x:Name="PreviewFrame" Margin="0,0,0,12" Padding="4" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" CornerRadius="5">
             <Image x:Name="PreviewImage" Height="64" Stretch="Uniform" AutomationProperties.Name="Style preview" />
         </Border>
+        <CheckBox x:Name="ImageBorderBox" Content="Border" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
         <DockPanel Style="{StaticResource FieldRow}">
-            <Label Content="Color" Target="{Binding ElementName=ColorBox}" />
+            <Label x:Name="ColorLabel" Content="Color" Target="{Binding ElementName=ColorBox}" />
             <ComboBox x:Name="ColorBox" SelectionChanged="StyleChanged">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
@@ -113,9 +114,10 @@
                    Foreground="{StaticResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
         <CheckBox x:Name="BoldBox" Content="Bold text" Checked="StyleChanged" Unchecked="StyleChanged" />
         <CheckBox x:Name="OutlineBox" Content="Text outline" Checked="StyleChanged" Unchecked="StyleChanged" />
+        <CheckBox x:Name="ImageShadowBox" Content="Shadow" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
         <CheckBox x:Name="DefaultBox" Content="Save as default for this preset" />
         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,8,0,0">
-            <Button Content="{editor:SvgIcon apply}" ToolTip="Apply style" IsDefault="True" Click="ApplyClicked" />
+            <Button x:Name="ApplyStyleButton" Content="{editor:SvgIcon apply}" ToolTip="Apply style" IsDefault="True" Click="ApplyClicked" />
             <Button Content="{editor:SvgIcon cancel}" ToolTip="Cancel" IsCancel="True" />
         </StackPanel>
     </StackPanel>

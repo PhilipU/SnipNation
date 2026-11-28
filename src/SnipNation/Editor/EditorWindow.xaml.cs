@@ -120,20 +120,20 @@ public partial class EditorWindow : Window
             return;
 
         _surface.Focus();
-        var point = ImagePosition(e);
+        var cursor = e.GetPosition(_surface);
         if (!IsCropping && _tool == AnnotationKind.Text)
         {
             if (TextDialog.Edit(this, "") is { Length: > 0 } text)
                 Add(_presets.Get(AnnotationKind.Text, _activePreset)
-                    .CreateAnnotation(AnnotationKind.Text, [point], _activePreset, text));
+                    .CreateAnnotation(AnnotationKind.Text, [ImagePosition(cursor)], _activePreset, text));
             e.Handled = true;
             return;
         }
 
         if (!IsCropping && _tool is null)
         {
-            var cursor = e.GetPosition(_surface);
-            if (_selected < 0 || !IsNumberTarget(Annotations[_selected], cursor))
+            _imageHandle = SelectedImage is { } image ? ImageTransform.HitHandle(image, cursor, _scale.ScaleX) : null;
+            if (_imageHandle is null && (_selected < 0 || !IsNumberTarget(Annotations[_selected], cursor)))
                 _selected = FindAnnotation(cursor);
             UpdateView();
             if (_selected < 0)
@@ -151,6 +151,7 @@ public partial class EditorWindow : Window
 
         if (_surface.CaptureMouse())
         {
+            var point = ImagePosition(cursor);
             _anchor = point;
             if (IsCropping)
             {
@@ -168,17 +169,26 @@ public partial class EditorWindow : Window
                 }
             }
         }
+        else
+            _imageHandle = null;
         e.Handled = true;
     }
 
-    private void MovePointer(object sender, MouseEventArgs e) => UpdateGesture(ImagePosition(e));
+    private void MovePointer(object sender, MouseEventArgs e)
+    {
+        var pointer = e.GetPosition(_surface);
+        if (_anchor is not null)
+            UpdateGesture(ImagePosition(pointer));
+        else if (_tool is null && !IsCropping)
+            _surface.Cursor = ImageCursor(pointer);
+    }
 
     private void EndGesture(object sender, MouseButtonEventArgs e)
     {
         if (_anchor is null)
             return;
 
-        UpdateGesture(ImagePosition(e));
+        UpdateGesture(ImagePosition(e.GetPosition(_surface)));
         var preview = _preview;
         ClearGesture();
         if (preview is not null)
@@ -209,7 +219,13 @@ public partial class EditorWindow : Window
         }
         else if (_tool is not { } kind)
         {
-            _preview = moved ? MoveSelection(dx, dy) : null;
+            if (!moved)
+                _preview = null;
+            else if (_imageHandle is { } handle && SelectedImage is { } image)
+                _preview = ImageTransform.Drag(image, handle, new Point(start.X, start.Y), new Point(point.X, point.Y),
+                    Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            else
+                _preview = MoveSelection(dx, dy);
         }
         else if (kind == AnnotationKind.Number)
         {
@@ -262,14 +278,17 @@ public partial class EditorWindow : Window
         _preview = null;
         _gestureStyle = null;
         _movingNumberTarget = false;
+        _imageHandle = null;
         _stroke.Clear();
         _surface.ReleaseMouseCapture();
         UpdateView();
     }
 
-    private ImagePoint ImagePosition(MouseEventArgs e)
+    private ImagePoint ImagePosition(Point point)
     {
-        var point = e.GetPosition(_surface);
+        if (!IsCropping && _tool is null && SelectedImage is not null)
+            return new ImagePoint(point.X, point.Y);
+
         var inset = IsCropping ? 0 : 1;
         return new ImagePoint(Math.Clamp(point.X, 0, _image.PixelWidth - inset),
             Math.Clamp(point.Y, 0, _image.PixelHeight - inset));
@@ -451,6 +470,7 @@ public partial class EditorWindow : Window
             {
                 case Key.S: Save(); break;
                 case Key.C: _ = CopyAsync(); break;
+                case Key.V: PasteImage(); break;
                 case Key.Z: Restore(_undo, _redo); break;
                 case Key.Y: Restore(_redo, _undo); break;
                 default: return;

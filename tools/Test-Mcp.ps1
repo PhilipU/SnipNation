@@ -98,6 +98,7 @@ try {
     $originalHash = (Get-FileHash -LiteralPath $originalPath).Hash
     Assert-Result ((Invoke-Tool 'list_screenshots').structuredContent.screenshots[0].id -eq $id) 'The capture is missing from the gallery.'
     Assert-Result ((Invoke-Tool 'list_presets' @{ kind = 'frame' }).structuredContent.presets.Count -eq 6) 'The frame presets are unavailable.'
+    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 42) 'The preset list should contain all seven drawing tools.'
 
     $operations = @(
         @{ action = 'crop'; region = @{ x = 10; y = 10; width = 280; height = 170 } }

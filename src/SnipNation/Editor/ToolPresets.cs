@@ -96,9 +96,13 @@ internal sealed class ToolPresets(string directory)
     private readonly AnnotationPresetStore _store = new(directory);
 
     internal static IReadOnlyList<StyleColor> Palette => Colors.Value;
+    internal static IEnumerable<AnnotationKind> Kinds => Defaults.Keys;
 
     internal AnnotationStyle Get(AnnotationKind kind, int index)
     {
+        if (!Defaults.TryGetValue(kind, out var defaults))
+            throw new ArgumentOutOfRangeException(nameof(kind), "Choose an annotation tool with presets.");
+
         try
         {
             if (_store.Load(kind, index) is { } saved)
@@ -108,7 +112,7 @@ internal sealed class ToolPresets(string directory)
         {
             Trace.TraceWarning("Load annotation preset: {0}", error.Message);
         }
-        return Defaults[kind][index];
+        return defaults[index];
     }
 
     internal void Save(AnnotationKind kind, int index, AnnotationStyle style) => _store.Save(kind, index, style);

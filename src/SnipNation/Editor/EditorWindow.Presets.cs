@@ -128,9 +128,7 @@ public partial class EditorWindow
         if (dialog.ShowDialog() != true)
             return;
 
-        var style = dialog.SelectedStyle;
-        var edited = style.CreateAnnotation(annotation.Kind, annotation.Points, annotation.PresetIndex,
-            annotation.Text, dialog.Number);
+        var edited = dialog.EditedAnnotation;
         if (edited != annotation)
             ReplaceSelected(edited);
 
@@ -138,7 +136,7 @@ public partial class EditorWindow
         {
             try
             {
-                _presets.Save(annotation.Kind, index, style);
+                _presets.Save(annotation.Kind, index, edited.Style);
                 SetStatus(null);
             }
             catch (Exception error) when (Images.IsFileError(error))

@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using SnipNation.Branding;
 using SnipNation.Core;
+using SnipNation.Imaging;
 
 namespace SnipNation.Editor;
 
@@ -37,8 +39,21 @@ public partial class AnnotationStyleDialog : Window
         {
             AnnotationKind.Text => "Font size",
             AnnotationKind.Number => "Marker size",
+            AnnotationKind.Image => "Border width",
             _ => "Width"
         };
+        if (annotation.Image is { } image)
+        {
+            Title = "Image settings";
+            ColorLabel.Content = "Border color";
+            ImageBorderBox.Visibility = ImageShadowBox.Visibility = Visibility.Visible;
+            ImageBorderBox.IsChecked = image.Border;
+            ImageShadowBox.IsChecked = image.Shadow;
+            PreviewFrame.Background = Brand.BrushFor("InkBrush");
+            PreviewFrame.Padding = new Thickness(10);
+            PreviewImage.Height = 104;
+            PatternRow.Visibility = Visibility.Collapsed;
+        }
 
         var colors = ToolPresets.Palette.ToList();
         var color = annotation.Argb | 0xFF000000;
@@ -66,11 +81,26 @@ public partial class AnnotationStyleDialog : Window
 
         _ready = true;
         RefreshPreview();
-        Loaded += (_, _) => ColorBox.Focus();
+        Loaded += (_, _) => (annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
     internal bool SaveAsDefault => DefaultBox.IsChecked == true;
     internal int Number { get; private set; }
+
+    internal Annotation EditedAnnotation
+    {
+        get
+        {
+            var style = SelectedStyle;
+            return _annotation.Image is { } image
+                ? _annotation with
+                {
+                    Argb = style.Argb, Size = style.Size,
+                    Image = image with { Border = ImageBorderBox.IsChecked == true, Shadow = ImageShadowBox.IsChecked == true }
+                }
+                : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex, _annotation.Text, Number);
+        }
+    }
 
     internal AnnotationStyle SelectedStyle
     {
@@ -116,6 +146,13 @@ public partial class AnnotationStyleDialog : Window
 
     private void RefreshPreview()
     {
+        if (_annotation.Image is not null)
+        {
+            ColorBox.IsEnabled = SizeBox.IsEnabled = ImageBorderBox.IsChecked == true;
+            PreviewImage.Source = new DrawingImage(AnnotationGraphics.Create(EditedAnnotation));
+            return;
+        }
+
         var style = SelectedStyle;
         var showsPattern = _annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame ||
             (_annotation.Kind == AnnotationKind.Arrow && ToolPresets.UsesStrokePattern(style.Arrowhead));

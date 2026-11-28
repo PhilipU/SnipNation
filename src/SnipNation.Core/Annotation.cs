@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SnipNation.Core;
 
 public enum AnnotationKind
@@ -8,7 +10,8 @@ public enum AnnotationKind
     Highlight,
     Text,
     Frame,
-    Number
+    Number,
+    Image
 }
 
 public readonly record struct ImagePoint(double X, double Y);
@@ -84,7 +87,8 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     StrokePattern Pattern = StrokePattern.Solid, ArrowheadStyle Arrowhead = ArrowheadStyle.Filled, bool Bold = false,
     int? PresetIndex = null, AnnotationFont Font = AnnotationFont.SansSerif, bool Outline = false,
     FrameShape Frame = FrameShape.Rectangle, NumberShape Marker = NumberShape.Circle,
-    ConnectorStyle Connector = ConnectorStyle.Straight, int Number = 0)
+    ConnectorStyle Connector = ConnectorStyle.Straight, int Number = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PastedImage? Image = null)
 {
     public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector);
 
@@ -92,4 +96,11 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     {
         Points = Points.Select(point => new ImagePoint(point.X + x, point.Y + y)).ToArray()
     };
+}
+
+public sealed record PastedImage(byte[] Png, double Width, double Height, double Rotation = 0,
+    bool Border = false, bool Shadow = false)
+{
+    internal bool IsValid => Png is { Length: > 0 } && Width is >= 1 and <= int.MaxValue &&
+        Height is >= 1 and <= int.MaxValue && double.IsFinite(Rotation);
 }
