@@ -8,7 +8,9 @@
         Icon="/SnipNation;component/Assets/SnipNation.ico" UseLayoutRounding="True" PreviewKeyDown="EditorKeyDown">
     <Window.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
-        <Style TargetType="RadioButton" BasedOn="{StaticResource EditorModeButton}" />
+        <Style TargetType="RadioButton" BasedOn="{StaticResource EditorModeButton}">
+            <Setter Property="Height" Value="44" />
+        </Style>
         <Style TargetType="ToggleButton" BasedOn="{StaticResource EditorModeButton}" />
     </Window.Resources>
     <Grid PreviewMouseDown="EditorMouseDown" SizeChanged="PresetAreaChanged">
