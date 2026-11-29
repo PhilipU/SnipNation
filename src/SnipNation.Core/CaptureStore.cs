@@ -57,19 +57,25 @@ public sealed class CaptureStore(string root)
         return File.Exists(capture.OriginalPath) ? capture : null;
     }
 
-    public IReadOnlyList<CaptureFile> Recent(int limit, string? before = null)
-    {
-        if (!Directory.Exists(DirectoryPath))
-            return [];
+    public IReadOnlyList<CaptureFile> Recent(int limit, string? before = null) => Recent(ExistingCaptures(), limit, before);
 
-        return Directory.EnumerateDirectories(DirectoryPath)
+    public (int Total, IReadOnlyList<CaptureFile> Recent) ReadHistory(int limit)
+    {
+        var captures = ExistingCaptures().ToArray();
+        return (captures.Length, Recent(captures, limit));
+    }
+
+    private IEnumerable<CaptureFile> ExistingCaptures() => Directory.Exists(DirectoryPath)
+        ? Directory.EnumerateDirectories(DirectoryPath)
             .Select(path => new CaptureFile(path))
-            .Where(capture => IsCaptureId(capture.Id) && (before is null || string.CompareOrdinal(capture.Id, before) < 0) &&
-                File.Exists(capture.OriginalPath))
+            .Where(capture => IsCaptureId(capture.Id) && File.Exists(capture.OriginalPath))
+        : [];
+
+    private static CaptureFile[] Recent(IEnumerable<CaptureFile> captures, int limit, string? before = null) =>
+        captures.Where(capture => before is null || string.CompareOrdinal(capture.Id, before) < 0)
             .OrderByDescending(capture => capture.Id, StringComparer.Ordinal)
             .Take(limit)
             .ToArray();
-    }
 
     public static bool IsCaptureId(string id)
     {

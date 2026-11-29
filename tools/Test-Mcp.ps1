@@ -159,7 +159,7 @@ try {
     Test-Preview $imported 280 170
     $importedId = $imported.structuredContent.screenshot.id
     Assert-Result ($importedId -ne $id -and (Invoke-Tool 'list_screenshots').structuredContent.screenshots[0].id -eq $importedId) 'The imported image is missing from the gallery.'
-    $null = Invoke-Tool 'edit_screenshot' @{ id = $importedId; operations = @($operations[1]); includePreview = $false }
+    $null = Invoke-Tool 'edit_screenshot' @{ id = $importedId; revision = $imported.structuredContent.screenshot.revision; operations = @($operations[1]); includePreview = $false }
     Assert-Result ((Get-FileHash -LiteralPath $jpg).Hash -eq $jpegHash) 'Editing the imported image changed the source file.'
     $null = Invoke-Tool 'open_editor' @{ id = $importedId }
 

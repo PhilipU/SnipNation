@@ -255,19 +255,29 @@ public partial class ScreenshotApp
         var checkRequested = false;
         var restartRequested = false;
         var imageRequested = false;
+        var captureRequested = false;
         CaptureFile? selected = null;
         gallery.SettingsRequested += () => settingsOpened = true;
         gallery.UpdateCheckRequested += () => checkRequested = true;
         gallery.UpdateRestartRequested += () => restartRequested = true;
         gallery.OpenImageRequested += () => imageRequested = true;
+        gallery.CaptureRequested += () => captureRequested = true;
         gallery.EditRequested += capture => selected = capture;
         list.SelectedIndex = list.Items.Count - 1;
         ((MenuItem)list.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(gallery, "SettingsButton");
         Click(gallery, "OpenImageButton");
         Click(gallery, "CheckUpdatesButton");
+        Click(gallery, "CaptureButton");
         if (list.Items.Count != recent.Count || selected != recent[0] || !settingsOpened || !checkRequested || !imageRequested)
             throw new InvalidOperationException("The gallery did not show the newest screenshot last or route its footer actions.");
+        var total = (TextBlock)gallery.FindName("CaptureTotal");
+        if (!captureRequested || ((Button)gallery.FindName("CaptureButton")).Content as string != "New Screenshot" ||
+            total.Text != "0 screenshots")
+            throw new InvalidOperationException("The gallery did not show the capture action and the empty screenshot count.");
+        gallery.SetHistory(42, recent);
+        if (total.Text != "42 screenshots")
+            throw new InvalidOperationException("The gallery count did not show the complete history.");
         gallery.SetUpdateState(UpdateState.Available);
         var update = (Button)gallery.FindName("CheckUpdatesButton");
         Click(gallery, "CheckUpdatesButton");

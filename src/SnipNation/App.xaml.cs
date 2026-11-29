@@ -32,6 +32,7 @@ public partial class App : Application
     private Stream? _iconStream;
     private Task? _captureTask;
     private CaptureSession? _session;
+    private int _historyRequest;
     private bool _dialogOpen;
     private bool _exiting;
 
@@ -331,8 +332,8 @@ public partial class App : Application
             string? status = null;
             try
             {
-                var capture = await Task.Run(() => store.SaveCapture(stream => Images.SavePng(image, stream)));
-                _gallery.AddOrUpdate(capture, await Task.Run(() => ReadPreview(capture)));
+                await Task.Run(() => store.SaveCapture(stream => Images.SavePng(image, stream)));
+                await LoadHistoryAsync();
             }
             catch (Exception error) when (Images.IsFileError(error))
             {
@@ -372,25 +373,32 @@ public partial class App : Application
     private async Task LoadHistoryAsync(bool replace = false)
     {
         var store = _store;
+        var request = ++_historyRequest;
         try
         {
-            var captures = await Task.Run(() => store.Recent(GalleryWindow.HistoryLimit));
+            var (total, captures) = await Task.Run(() => store.ReadHistory(GalleryWindow.HistoryLimit));
+            if (!IsCurrent())
+                return;
+
+            _gallery.SetHistory(total, captures);
             foreach (var capture in captures)
             {
-                if (_exiting || store != _store)
-                    return;
+                if (!replace && _gallery.HasCapture(capture))
+                    continue;
                 var preview = await Task.Run(() => ReadPreview(capture));
-                if (_exiting || store != _store)
+                if (!IsCurrent())
                     return;
                 _gallery.AddOrUpdate(capture, preview, replace);
             }
         }
         catch (Exception error) when (Images.IsFileError(error))
         {
-            if (!_exiting && store == _store)
+            if (IsCurrent())
                 _gallery.ShowStatus("Could not load the screenshots.");
             Trace.TraceWarning("Gallery: {0}", error.Message);
         }
+
+        bool IsCurrent() => !_exiting && store == _store && request == _historyRequest;
     }
 
     private static ImageSource? ReadPreview(CaptureFile capture)
@@ -417,7 +425,7 @@ public partial class App : Application
             SelectCaptureFolder(UserSettings.CaptureFolder);
             if (await Images.ImportFromDialogAsync(owner, _store) is { } capture)
             {
-                _gallery.AddOrUpdate(capture, await Task.Run(() => ReadPreview(capture)));
+                _ = LoadHistoryAsync();
                 await EditAsync(capture);
             }
         }

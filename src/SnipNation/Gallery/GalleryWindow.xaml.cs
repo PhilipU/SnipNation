@@ -61,8 +61,22 @@ public partial class GalleryWindow : Window
     internal void ClearPreviews()
     {
         _items.Clear();
+        SetCaptureTotal(0);
         ShowStatus(null);
     }
+
+    internal void SetHistory(int total, IReadOnlyList<CaptureFile> recent)
+    {
+        SetCaptureTotal(total);
+        for (var index = _items.Count - 1; index >= 0; index--)
+            if (!recent.Contains(_items[index].Capture))
+                _items.RemoveAt(index);
+    }
+
+    internal bool HasCapture(CaptureFile capture) => _items.Any(item => item.Capture == capture);
+
+    private void SetCaptureTotal(int total) => CaptureTotal.Text = total == 1 ? "1 screenshot" :
+        FormattableString.Invariant($"{total:N0} screenshots");
 
     internal void AddOrUpdate(CaptureFile capture, ImageSource? preview, bool replace = true)
     {

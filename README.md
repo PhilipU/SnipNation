@@ -18,7 +18,7 @@ SnipNation is a screenshot tool for Windows 11. Capture and annotate screenshots
 
 Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/latest/download/SnipNation-win-Setup.exe).
 
-1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **Screenshot**.
+1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
 3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it.
 4. Pick one of the 12 presets for an annotation tool. With **Text**, click the image and type directly on it. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation and choose **Settings** to preview and change its style.
@@ -43,7 +43,7 @@ In the gallery footer, open **Settings** to choose a screenshot folder, select *
 
 <p>
   <img src="https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/capture.png" width="500" alt="SnipNation outlining a window for capture">
-  <img src="https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, Settings, GitHub, and update controls">
+  <img src="https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, the total screenshot count, and update controls">
 </p>
 
 ![SnipNation settings showing the screenshot folder, the Stable update channel, and the Print Screen registration button](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/settings.png)

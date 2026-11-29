@@ -100,12 +100,13 @@ public partial class ScreenshotApp : Application
         VerifyJpeg(text);
 
         var gallery = new GalleryWindow();
-        var recent = store.Recent(GalleryWindow.HistoryLimit);
+        var (total, recent) = store.ReadHistory(GalleryWindow.HistoryLimit);
         foreach (var capture in recent)
             gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
         gallery.SetUpdateState(UpdateState.UpToDate);
         gallery.Present(activate: false, previousForeground: 0);
         VerifyGallery(gallery, recent);
+        gallery.SetHistory(total, recent);
         gallery.SetUpdateState(UpdateState.Available);
         SaveView(gallery, output, "gallery.png");
         gallery.SetUpdateState(UpdateState.UpToDate);
