@@ -134,8 +134,8 @@ public partial class ScreenshotApp
         var document = CaptureStore.ReadEdits(capture);
         var arrow = document.Edits.Annotations.First(mark => mark.Kind == AnnotationKind.Arrow);
         var owner = new EditorWindow(capture, Images.Read(capture.OriginalPath), document, presets);
-        var dialog = new AnnotationStyleDialog(owner, arrow);
         ShowForScreenshot(owner);
+        var dialog = new AnnotationStyleDialog(owner, arrow);
         ShowForScreenshot(dialog, activate: true);
         var shapes = (ComboBox)dialog.FindName("ArrowShapeBox");
         if (shapes.Items.Count != Enum.GetValues<ArrowheadStyle>().Length ||
