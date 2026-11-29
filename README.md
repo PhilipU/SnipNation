@@ -6,8 +6,9 @@
   <img alt="SnipNation — Capture. Edit. Share." src="assets/branding/readme-banner-dark.svg" width="100%">
 </picture>
 
-[![Windows 11](assets/branding/badges/windows-11.svg)](https://github.com/PhilipU/SnipNation/releases)
-![.NET 10](assets/branding/badges/dotnet-10.svg)
+[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAA3QAAAN0BcFOiBwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAIoSURBVFiF7Zc9a1RBFIafM3f27mYhMSYkFjGGvbnZVP4DGwsbCzEpRLC1FUV/gZWFkCYIFgHTp/MXCFpaqqRIYJuAX0EJko/de89roZGIxLgha5p9qzkMZ94Hzhlmjkmi15pbbg3X2sxiagJN8KawWYxzdlIAVxfXqsM1cmFNsKbELMZPQ8YOSdvrCuDywxdxbKIxuXJ7qnV9cfVK2ek8qg/WP4E1gSkgdMm9+wfA/JPV0TRNMzNlLssCasgsQ2TAJBCtDI2d7W/3O53izuDIUJeev2kvXlt48zKtpZ1YiSNAI03TIQDJMEAY9LBNYtHuXEqrld45HKFua9YH6AP0AfoAJy3FmKZLKLTM7L2Qy+UWkAgeXC6Ti+DB8P39M2Fzo6wMPMXSLwr2Gqk0SSLxxOQq5W5y2Y/YzV2FPCRRbvKkkMvcCZWdGIx3Jv9opW/aPlcJ4ACYDqyBMiRCUFSKz6b41sqw4Sbffy4KGYRfJ1HKQAkEcAEyymBAIACxvddeiGnEDyT9TYaz5aMN7W7fa++171YHasevo9g9fq77SfSPnXYTnvot6AP0AfoAxFiJ62ZWAOPA2f8O8PzBxXw/mFtuDVfbRWYhydw9M7NMkBlkwAXgxP/v/zya3VghSTZbkx7KxjBfX33Yqc97WT6uD9a3gGmgdgz/7mbDw2RgN5+tn/cOeQjMyEMuU25iBmMaGOgpwFFwt5bWJkrIXcmMoVwwY5AD498BE4v5SmUiezYAAAAASUVORK5CYII=&logoColor=white)](https://github.com/PhilipU/SnipNation/releases)
+![.NET](https://img.shields.io/badge/.NET-5C2D91?style=flat&logo=.net&logoColor=white)
+![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=flat=csharp&logoColor=white)
 ![WPF](assets/branding/badges/wpf.svg)
 [![GPL-3.0](assets/branding/badges/license.svg)](LICENSE)
 [![Build and tests](assets/branding/badges/ci.svg)](https://github.com/PhilipU/SnipNation/actions/workflows/ci.yml)
