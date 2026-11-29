@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.1 (2026-11-29)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+* docs: use FlexTFTP technology badges by @philipthamm in https://github.com/philipthamm/SnipNation/pull/31
+* docs: align README badge styles by @philipthamm in https://github.com/philipthamm/SnipNation/pull/32
+* fix: update GitHub account references by @philipthamm in https://github.com/philipthamm/SnipNation/pull/33
+
+
+**Full Changelog**: https://github.com/philipthamm/SnipNation/compare/v1.0.0...v1.0.1
+
 ## 1.0.0 (2026-11-29)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
