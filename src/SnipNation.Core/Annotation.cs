@@ -74,7 +74,11 @@ public enum ObscureFilter
 {
     Cover,
     Blur,
-    Pixelate
+    Pixelate,
+    GaussianBlur,
+    BoxBlur,
+    HorizontalBlur,
+    VerticalBlur
 }
 
 public readonly record struct AnnotationTransform(double M11, double M12, double M21, double M22, double X, double Y)

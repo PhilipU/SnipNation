@@ -37,7 +37,7 @@ internal static class AnnotationPreview
         {
             context.DrawRectangle(paper, null, new Rect(0, 0, width, height));
             if (kind == AnnotationKind.Obscure && style.Filter != ObscureFilter.Cover)
-                Images.Draw(context, FilterSample.Value, new Size(width, height), [annotation with { Size = style.Size * 0.6 }]);
+                Images.Draw(context, FilterSample.Value, new Size(width, height), [annotation]);
             else if (kind is AnnotationKind.Highlight or AnnotationKind.Obscure)
             {
                 context.DrawDrawing(mark);

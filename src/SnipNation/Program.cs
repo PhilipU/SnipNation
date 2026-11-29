@@ -15,10 +15,12 @@ internal static class Program
 
         using var instance = new Mutex(false, @"Local\SnipNation", out var primary);
         var locator = VelopackLocator.CreateDefaultForPlatform();
+        if (primary && args.Length == 0 && new UpdateService(locator, UserSettings.LoadPreferences().UpdateChannel).ApplyPreparedUpdateOnLaunch())
+            return 0;
 
         VelopackApp.Build()
             .SetLocator(locator)
-            .SetAutoApplyOnStartup(primary && UpdateService.CanAutoApply(locator, UserSettings.LoadPreferences().UpdateChannel))
+            .SetAutoApplyOnStartup(false)
             .OnAfterInstallFastCallback(_ =>
             {
                 UserSettings.SetLogonStartup(true);

@@ -60,19 +60,26 @@ public partial class AnnotationStyleDialog : Window
             PatternRow.Visibility = Visibility.Collapsed;
         }
 
-        var colors = ToolPresets.Palette.ToList();
-        var color = annotation.Argb | 0xFF000000;
-        if (!colors.Any(option => option.Argb == color))
-            colors.Add(new ToolPresets.StyleColor("Current color", color));
-        ColorBox.ItemsSource = colors;
-        ColorBox.SelectedItem = colors.First(option => option.Argb == color);
+        if (isObscure)
+        {
+            ColorRow.Visibility = Visibility.Collapsed;
+            SetOptions(FilterBox, ToolPresets.FilterChoices, annotation.Filter, ToolPresets.FilterLabel,
+                filter => annotation.Style with { Filter = filter });
+            SetObscureStrengths(annotation.Filter, annotation.Size);
+        }
+        else
+        {
+            var colors = ToolPresets.Palette.ToList();
+            var color = annotation.Argb | 0xFF000000;
+            if (!colors.Any(option => option.Argb == color))
+                colors.Add(new ToolPresets.StyleColor("Current color", color));
+            ColorBox.ItemsSource = colors;
+            ColorBox.SelectedItem = colors.First(option => option.Argb == color);
 
-        double[] sizes = isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] :
-            isObscure ? [6, 8, 12, 16, 20, 24, 32, 48] : [2, 3, 4, 5, 6, 8, 10, 12];
-        var widths = sizes.Append(annotation.Size).Distinct().Order();
-        SetOptions(SizeBox, widths, annotation.Size, size => FormattableString.Invariant($"{size} px"),
-            size => annotation.Style with { Size = size, Filter = isObscure && annotation.Filter == ObscureFilter.Cover
-                ? ObscureFilter.Blur : annotation.Filter });
+            double[] sizes = isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] : [2, 3, 4, 5, 6, 8, 10, 12];
+            SetOptions(SizeBox, sizes.Append(annotation.Size).Distinct().Order(), annotation.Size,
+                size => FormattableString.Invariant($"{size} px"), size => annotation.Style with { Size = size });
+        }
         if (annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame or AnnotationKind.Arrow)
             SetOptions(PatternBox, Enum.GetValues<StrokePattern>(), annotation.Pattern, pattern => pattern.ToString(),
                 pattern => annotation.Style with { Pattern = pattern, Arrowhead = ToolPresets.UsesStrokePattern(annotation.Arrowhead)
@@ -93,9 +100,6 @@ public partial class AnnotationStyleDialog : Window
             SetOptions(ConnectorBox, Enum.GetValues<ConnectorStyle>(), annotation.Connector, ToolPresets.ConnectorLabel,
                 connector => annotation.Style with { Connector = connector });
         }
-        if (isObscure)
-            SetOptions(FilterBox, Enum.GetValues<ObscureFilter>(), annotation.Filter, ToolPresets.FilterLabel,
-                filter => annotation.Style with { Filter = filter, Size = Math.Max(16, annotation.Size) });
         var alpha = (byte)(annotation.Argb >> 24);
         byte[] opacities = [64, 76, 102, 115, 153, 179, 204];
         if (isHighlight)
@@ -111,7 +115,7 @@ public partial class AnnotationStyleDialog : Window
         Loaded += (_, _) => (isObscure ? (Control)FilterBox : annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
-    internal bool SaveAsDefault => DefaultBox.IsChecked == true;
+    internal bool SaveAsDefault => DefaultBox.IsChecked == true && DefaultBox.IsEnabled;
     internal int Number { get; private set; }
 
     internal Annotation EditedAnnotation
@@ -168,8 +172,28 @@ public partial class AnnotationStyleDialog : Window
 
     private void StyleChanged(object sender, RoutedEventArgs e)
     {
-        if (_ready)
-            RefreshPreview();
+        if (!_ready)
+            return;
+        if (sender == FilterBox)
+        {
+            var style = SelectedStyle;
+            _ready = false;
+            SetObscureStrengths(style.Filter, style.Size);
+            _ready = true;
+        }
+        RefreshPreview();
+    }
+
+    private void SetObscureStrengths(ObscureFilter filter, double previous)
+    {
+        SizeBox.Items.Clear();
+        if (filter == ObscureFilter.Cover)
+            return;
+
+        double strength = ObscureEffects.Strength(previous);
+        double[] sizes = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64, 96, ObscureEffects.MaxStrength];
+        SetOptions(SizeBox, sizes.Append(strength).Distinct().Order(), strength,
+            size => FormattableString.Invariant($"{size} px"), size => _annotation.Style with { Size = size, Filter = filter });
     }
 
     private void RefreshPreview()
@@ -184,8 +208,8 @@ public partial class AnnotationStyleDialog : Window
         var style = SelectedStyle;
         if (_annotation.Kind == AnnotationKind.Obscure)
         {
-            ColorRow.Visibility = style.Filter == ObscureFilter.Cover ? Visibility.Visible : Visibility.Collapsed;
             SizeRow.Visibility = style.Filter == ObscureFilter.Cover ? Visibility.Collapsed : Visibility.Visible;
+            DefaultBox.IsEnabled = style.Filter != ObscureFilter.Cover;
         }
         var showsPattern = _annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame ||
             (_annotation.Kind == AnnotationKind.Arrow && ToolPresets.UsesStrokePattern(style.Arrowhead));

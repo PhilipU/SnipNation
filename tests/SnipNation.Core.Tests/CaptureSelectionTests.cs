@@ -20,7 +20,7 @@ public sealed class CaptureSelectionTests
         selection.Move(cursor);
         Assert.Equal(new PixelRect(-1920, -200, 820, 500), selection.Confirm());
         selection.Press(cursor, 4);
-        Assert.Equal(selection.Highlight, selection.Release(cursor));
+        Assert.Equal((null, true), selection.Release(cursor));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class CaptureSelectionTests
         selection.Press(start, 4);
         selection.Move(end);
         Assert.Null(selection.Confirm());
-        Assert.Equal(expected, selection.Release(end));
+        Assert.Equal(((PixelRect?)expected, false), selection.Release(end));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class CaptureSelectionTests
         selection.CancelPress();
 
         Assert.Null(selection.Confirm());
-        Assert.Null(selection.Release(new PixelPoint(-10, 40)));
+        Assert.Equal((null, false), selection.Release(new PixelPoint(-10, 40)));
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public sealed class CaptureSelectionTests
     }
 
     [Fact]
-    public void AClickWithoutAWindowDoesNotCreateACapture()
+    public void AClickWithoutAWindowReportsAClick()
     {
         var selection = new CaptureSelection(Desktop, []);
         var cursor = new PixelPoint(200, 100);
         selection.Press(cursor, 4);
-        Assert.Null(selection.Release(cursor));
+        Assert.Equal((null, true), selection.Release(cursor));
     }
 }

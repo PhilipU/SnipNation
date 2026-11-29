@@ -14,6 +14,7 @@ namespace SnipNation.Editor;
 
 public partial class EditorWindow : Window
 {
+    private const double ZoomStep = 1.25;
     private readonly CaptureFile _capture;
     private readonly BitmapSource _original;
     private readonly EditorSurface _surface;
@@ -73,6 +74,7 @@ public partial class EditorWindow : Window
     }
 
     internal event Action? Saved;
+    internal event Action? OpenImageRequested;
 
     private Annotation[] Annotations => _edits.Annotations;
     private Annotation? SelectedAnnotation => _selected >= 0 ? Annotations[_selected] : null;
@@ -489,6 +491,14 @@ public partial class EditorWindow : Window
 
     private void EditorKeyDown(object sender, KeyEventArgs e)
     {
+        if ((Keyboard.Modifiers & ~ModifierKeys.Shift) == ModifierKeys.Control &&
+            e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus)
+        {
+            ZoomBy(e.Key is Key.Add or Key.OemPlus ? ZoomStep : 1 / ZoomStep);
+            e.Handled = true;
+            return;
+        }
+
         if (_textEdit is not null)
         {
             if (e.Key == Key.Escape || e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
@@ -588,8 +598,9 @@ public partial class EditorWindow : Window
         FitToViewport();
     }
 
-    private void ZoomOutClicked(object sender, RoutedEventArgs e) => ZoomBy(0.8);
-    private void ZoomInClicked(object sender, RoutedEventArgs e) => ZoomBy(1.25);
+    private void ZoomOutClicked(object sender, RoutedEventArgs e) => ZoomBy(1 / ZoomStep);
+    private void ZoomInClicked(object sender, RoutedEventArgs e) => ZoomBy(ZoomStep);
+    private void OpenImageClicked(object sender, RoutedEventArgs e) => OpenImageRequested?.Invoke();
     private void UndoClicked(object sender, RoutedEventArgs e) => Restore(_undo, _redo);
     private void RedoClicked(object sender, RoutedEventArgs e) => Restore(_redo, _undo);
     private void SaveClicked(object sender, RoutedEventArgs e) => Save();

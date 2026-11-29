@@ -19,17 +19,17 @@ SnipNation is a screenshot tool for Windows 11. Capture and annotate screenshots
 Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/latest/download/SnipNation-win-Setup.exe).
 
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **Screenshot**.
-2. Click an outlined window or drag and release to capture an area. Hover over the exposed part of a main window to capture it with its pop-up. Press **Esc** to cancel.
-3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. The newest capture appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it.
-4. Pick one of the 12 presets for an annotation tool. With **Text**, click the image and type directly on it. With **Obscure**, drag over a region to cover, blur, or pixelate it. Right-click an annotation and choose **Settings** to preview and change its style.
-5. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**. The current zoom is shown beside the zoom controls.
+2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
+3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it.
+4. Pick one of the 12 presets for an annotation tool. With **Text**, click the image and type directly on it. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation and choose **Settings** to preview and change its style.
+5. Zoom with **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
 6. Press **Ctrl+S** to save your edits or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 
 Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Shift** to keep its proportions. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
 
-The gallery footer opens **Settings** and the GitHub repository and shows the update status. In **Settings**, choose a screenshot folder, select the **Stable** or **Beta** channel, or choose **Register Print Screen again**. The installer assigns **Print Screen** to SnipNation. The tray menu offers **Ctrl+Shift+Print Screen** as an alternative and shows **Restart to update** when an update is ready.
+In the gallery footer, open **Settings** to choose a screenshot folder, select **Stable** or **Beta**, or register **Print Screen** again. SnipNation checks for updates at launch and every five minutes. It applies prepared updates on the next start. Click the checkmark in the gallery to restart and apply an update immediately.
 
 [Connect SnipNation to an MCP client](MCP.md)
 
@@ -80,7 +80,7 @@ The gallery footer opens **Settings** and the GitHub repository and shows the up
 
 ![Numbering tool with twelve color, marker shape, and connector presets above a document with numbered steps](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-number.png)
 
-![Obscure presets with solid covers, blur, and pixelation applied to a sample document](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-obscure.png)
+![Twelve Obscure presets previewing strengths for blur, pixelation, and directional filters on a sample document](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-obscure.png)
 
 ![Annotation settings with the arrow shape dropdown open and a preview beside each option](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/tool-settings.png)
 

@@ -36,6 +36,7 @@ Use the **create_guide** prompt with a goal and an output folder, or ask your cl
 | --- | --- |
 | `list_capture_targets` | Discover displays and visible windows with bounds in desktop pixels. |
 | `capture_screenshot` | Capture a window, display, desktop region, entire desktop, or interactive selection. Preview and clipboard copying are configurable. |
+| `import_image` | Open a local image file as a new editable gallery item. |
 | `list_screenshots` | List saved screenshots newest first. Pass `nextCursor` as `before` to fetch the next page. |
 | `get_screenshot` | Read image dimensions, saved annotations, crop, and revision. Request the edited or original PNG preview. |
 | `edit_screenshot` | Add, update, and remove annotations, crop, or reset to the original. Apply changes in a single batch. |
@@ -51,7 +52,7 @@ Use the **create_guide** prompt with a goal and an output folder, or ask your cl
 
 Capture positions use desktop pixels. Displays to the left of or above the primary display can have negative coordinates. Edit positions use pixels from the top-left corner of the current image. Preview metadata includes both preview and source dimensions for translating positions after downscaling.
 
-Add a number with one point for the badge or two points for a badge and connector target. Text uses one point. Arrows, lines, highlights, frames, and obscure regions use two points. Freehand accepts two or more. An `obscure` region accepts `cover`, `blur`, or `pixelate` in `style.filter`. Set `style.size` for blur or pixelation strength. Updates and removals use the zero-based annotation indexes returned by the server. Presets use numbers 1 through 12 in editor order. Presets 1 through 4 are fixed. Existing custom presets appear as 5 through 10.
+Add a number with one point for the badge or two points for a badge and connector target. Text uses one point. Arrows, lines, highlights, frames, and obscure regions use two points. Freehand accepts two or more. For an `obscure` region, choose `blur`, `gaussianBlur`, `boxBlur`, `horizontalBlur`, `verticalBlur`, or `pixelate` in `style.filter`. Set `style.size` to a whole value from 1 to 128 pixels. For pixelation, that value is the block size. Updates and removals use the zero-based annotation indexes returned by the server. Presets use numbers 1 through 12 in editor order. Presets 1 through 4 are fixed. Existing custom presets appear as 5 through 10.
 
 Use `transform` to rotate, scale, or move an annotation relative to its `points`. Its `m11`, `m12`, `m21`, and `m22` fields describe the linear transform. Its `x` and `y` fields are offsets in image pixels.
 

@@ -4,11 +4,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using SnipNation.Core;
+using SnipNation.Editor;
 using SnipNation.Windows;
 using Screen = System.Windows.Forms.Screen;
 
@@ -18,6 +20,7 @@ public partial class GalleryWindow : Window
 {
     internal const int HistoryLimit = 36;
     private readonly ObservableCollection<GalleryItem> _items = [];
+    private bool _updateReady;
     private bool _closing;
 
     public GalleryWindow()
@@ -27,8 +30,10 @@ public partial class GalleryWindow : Window
     }
 
     internal event Action? CaptureRequested;
+    internal event Action? OpenImageRequested;
     internal event Action? SettingsRequested;
     internal event Action? UpdateCheckRequested;
+    internal event Action? UpdateRestartRequested;
     internal event Action<CaptureFile>? EditRequested;
     internal event Action<CaptureFile>? CopyRequested;
     internal nint PreviousForeground { get; private set; }
@@ -94,10 +99,15 @@ public partial class GalleryWindow : Window
         {
             UpdateState.Checking => "Checking for updates…",
             UpdateState.UpToDate => "Up to date",
-            UpdateState.Available => "Update available",
+            UpdateState.Available => "Update ready",
             UpdateState.Failed => "Could not check for updates",
             _ => "Updates unavailable"
         };
+        _updateReady = state == UpdateState.Available;
+        var action = _updateReady ? "Restart to update" : "Check for updates";
+        CheckUpdatesButton.Content = SvgIconExtension.GetIcon(_updateReady ? "apply" : "refresh");
+        CheckUpdatesButton.ToolTip = action;
+        AutomationProperties.SetName(CheckUpdatesButton, action);
         CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Unavailable);
     }
 
@@ -170,9 +180,17 @@ public partial class GalleryWindow : Window
 
     private void ScreenshotClicked(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke();
 
+    private void OpenImageClicked(object sender, RoutedEventArgs e) => OpenImageRequested?.Invoke();
+
     private void SettingsClicked(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
-    private void CheckUpdatesClicked(object sender, RoutedEventArgs e) => UpdateCheckRequested?.Invoke();
+    private void CheckUpdatesClicked(object sender, RoutedEventArgs e)
+    {
+        if (_updateReady)
+            UpdateRestartRequested?.Invoke();
+        else
+            UpdateCheckRequested?.Invoke();
+    }
 
     private void RepositoryClicked(object sender, RoutedEventArgs e)
     {

@@ -12,6 +12,9 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
     private readonly List<CaptureOverlay> _overlays = [];
     private readonly TaskCompletionSource<PixelRect?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CaptureOverlay? _pressedOverlay;
+    private DispatcherTimer? _clickTimer;
+    private PixelRect? _pendingMonitor;
+    private bool _secondClick;
 
     internal Task<PixelRect?> Show()
     {
@@ -36,7 +39,14 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
         return _result.Task;
     }
 
-    internal void Cancel() => _result.TrySetResult(null);
+    internal void Cancel() => Finish(null);
+
+    private void Finish(PixelRect? bounds)
+    {
+        _clickTimer?.Stop();
+        _pendingMonitor = null;
+        _result.TrySetResult(bounds);
+    }
 
     public void Dispose()
     {
@@ -58,9 +68,19 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
         if (_pressedOverlay is not null || _result.Task.IsCompleted)
             return;
 
+        if (_pendingMonitor is { } monitor && e.ClickCount < 2)
+        {
+            Finish(monitor);
+            e.Handled = true;
+            return;
+        }
+
         var overlay = (CaptureOverlay)sender;
         if (overlay.CaptureMouse())
         {
+            _secondClick = _pendingMonitor is not null;
+            _clickTimer?.Stop();
+            _pendingMonitor = null;
             _pressedOverlay = overlay;
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(overlay);
             var threshold = (int)Math.Ceiling(SystemParameters.MinimumHorizontalDragDistance * dpi.DpiScaleX);
@@ -72,10 +92,20 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
 
     private void PointerReleased(object sender, MouseButtonEventArgs e)
     {
-        var result = _selection.Release(NativeMethods.CursorPosition());
+        var point = NativeMethods.CursorPosition();
+        var (region, clicked) = _selection.Release(point);
         ReleasePointer();
-        if (result is { } bounds)
-            _result.TrySetResult(bounds);
+        if (region is { } bounds)
+            Finish(bounds);
+        else if (clicked && _secondClick)
+            Finish(snapshot.Bounds);
+        else if (clicked && snapshot.Frames.FirstOrDefault(frame => frame.Bounds.Contains(point)) is { } frame)
+        {
+            _pendingMonitor = frame.Bounds;
+            _clickTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()),
+                DispatcherPriority.Input, (_, _) => Finish(_pendingMonitor), dispatcher);
+            _clickTimer.Start();
+        }
         Repaint();
         e.Handled = true;
     }
@@ -109,7 +139,7 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
             case Key.Enter:
                 _selection.Move(NativeMethods.CursorPosition());
                 if (_selection.Confirm() is { } bounds)
-                    _result.TrySetResult(bounds);
+                    Finish(bounds);
                 e.Handled = true;
                 break;
         }

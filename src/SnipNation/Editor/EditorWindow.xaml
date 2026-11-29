@@ -16,6 +16,8 @@
             <Border DockPanel.Dock="Top" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1"
                     Padding="8,4">
                 <StackPanel Orientation="Horizontal">
+                    <Button x:Name="OpenImageButton" Content="{editor:SvgIcon open-image}" ToolTip="Open image"
+                            AutomationProperties.Name="Open image" Click="OpenImageClicked" />
                     <ToggleButton x:Name="CropButton" Content="{editor:SvgIcon crop}"
                                   ToolTip="Crop image" Checked="CropModeChanged" Unchecked="CropModeChanged" />
                     <StackPanel x:Name="CropActions" Orientation="Horizontal" Visibility="Collapsed">
@@ -47,11 +49,11 @@
                     <TextBlock x:Name="StatusText" Grid.Column="1" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed"
                                Foreground="{StaticResource MutedInkBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button Content="{editor:SvgIcon zoom-out}" ToolTip="Zoom out" Click="ZoomOutClicked" />
+                        <Button Content="{editor:SvgIcon zoom-out}" ToolTip="Zoom out (Ctrl+Minus)" Click="ZoomOutClicked" />
                         <TextBlock x:Name="ZoomText" Text="100%" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center"
                                    Foreground="{StaticResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
                         <Button Content="{editor:SvgIcon fit}" ToolTip="Fit image to window" Click="FitClicked" />
-                        <Button Content="{editor:SvgIcon zoom-in}" ToolTip="Zoom in" Click="ZoomInClicked" />
+                        <Button Content="{editor:SvgIcon zoom-in}" ToolTip="Zoom in (Ctrl+Plus)" Click="ZoomInClicked" />
                     </StackPanel>
                 </Grid>
             </Border>
