@@ -1,6 +1,6 @@
 # Contributing
 
-Use [GitHub Issues](https://github.com/PhilipU/SnipNation/issues) to report bugs and suggest features. For a security vulnerability, follow the [security policy](SECURITY.md). Follow the [code of conduct](CODE_OF_CONDUCT.md) when taking part.
+Use [GitHub Issues](https://github.com/philipthamm/SnipNation/issues) to report bugs and suggest features. For a security vulnerability, follow the [security policy](SECURITY.md). Follow the [code of conduct](CODE_OF_CONDUCT.md) when taking part.
 
 Open pull requests against `main`. Write in English and use Conventional Commit subjects such as `fix: preserve annotation color` so Release Please can determine the next version.
 
