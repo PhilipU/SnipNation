@@ -109,6 +109,7 @@ jobs:
 
           for image in capture.png gallery.png settings.png editor-drawing.png editor-text.png desktop-gallery.png desktop-editor.png \
               presets-arrow.png presets-highlight.png presets-text.png presets-frame.png presets-number.png presets-obscure.png \
+              editor-controls.png presets-controls.png \
               editor-pasted-image.png image-settings.png editor-inline-text.png editor-crop.png tool-settings.png; do
             file="$RUNNER_TEMP/snipnation-screenshots/$image"
             test -s "$file"

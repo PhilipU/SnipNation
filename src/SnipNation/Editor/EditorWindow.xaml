@@ -8,7 +8,9 @@
         Icon="/SnipNation;component/Assets/SnipNation.ico" UseLayoutRounding="True" PreviewKeyDown="EditorKeyDown">
     <Window.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
-        <Style TargetType="RadioButton" BasedOn="{StaticResource EditorModeButton}" />
+        <Style TargetType="RadioButton" BasedOn="{StaticResource EditorModeButton}">
+            <Setter Property="Height" Value="44" />
+        </Style>
         <Style TargetType="ToggleButton" BasedOn="{StaticResource EditorModeButton}" />
     </Window.Resources>
     <Grid PreviewMouseDown="EditorMouseDown" SizeChanged="PresetAreaChanged">
@@ -75,6 +77,8 @@
                                      Content="{editor:SvgIcon highlight}" ToolTip="Highlight" />
                         <RadioButton x:Name="TextTool" GroupName="Tool" Tag="Text" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon text}" ToolTip="Text" />
+                        <RadioButton x:Name="ControlTool" GroupName="Tool" Tag="Control" Checked="ToolChecked" Click="ToolClicked"
+                                     Content="{editor:SvgIcon control}" ToolTip="Windows controls" AutomationProperties.Name="Windows controls" />
                         <RadioButton x:Name="FrameTool" GroupName="Tool" Tag="Frame" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon frame}" ToolTip="Frame" />
                         <RadioButton x:Name="NumberTool" GroupName="Tool" Tag="Number" Checked="ToolChecked" Click="ToolClicked"

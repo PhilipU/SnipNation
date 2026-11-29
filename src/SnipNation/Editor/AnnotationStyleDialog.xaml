@@ -67,6 +67,22 @@
                 <Image x:Name="PreviewImage" Height="64" Stretch="Uniform" AutomationProperties.Name="Style preview" />
             </Border>
             <CheckBox x:Name="ImageBorderBox" Content="Border" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
+            <DockPanel x:Name="ControlShapeRow" Style="{StaticResource FieldRow}" Visibility="Collapsed">
+                <Label Content="Control" Target="{Binding ElementName=ControlShapeBox}" />
+                <ComboBox x:Name="ControlShapeBox" SelectionChanged="StyleChanged" />
+            </DockPanel>
+            <DockPanel x:Name="ControlTextRow" Style="{StaticResource FieldRow}" Visibility="Collapsed">
+                <Label x:Name="ControlTextLabel" Content="Text" Target="{Binding ElementName=ControlTextBox}" />
+                <TextBox x:Name="ControlTextBox" MinHeight="30" MaxHeight="84" TextChanged="StyleChanged"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+            </DockPanel>
+            <DockPanel x:Name="ControlPercentRow" Style="{StaticResource FieldRow}" Visibility="Collapsed">
+                <Label Content="Value (%)" Target="{Binding ElementName=ControlPercentBox}" />
+                <TextBox x:Name="ControlPercentBox" MinHeight="30" VerticalContentAlignment="Center" TextChanged="StyleChanged" />
+            </DockPanel>
+            <TextBlock x:Name="ControlPercentError" Text="Enter a whole number from 0 to 100." Visibility="Collapsed"
+                       Foreground="{StaticResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
+            <CheckBox x:Name="ControlCheckedBox" Content="Selected" Visibility="Collapsed" Checked="StyleChanged" Unchecked="StyleChanged" />
             <DockPanel x:Name="FilterRow" Style="{StaticResource FieldRow}" Visibility="Collapsed">
                 <Label Content="Filter" Target="{Binding ElementName=FilterBox}" />
                 <ComboBox x:Name="FilterBox" SelectionChanged="StyleChanged" />

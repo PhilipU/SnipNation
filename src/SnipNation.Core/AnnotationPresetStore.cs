@@ -22,7 +22,7 @@ public sealed class AnnotationPresetStore(string root)
         {
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var style = JsonSerializer.Deserialize<AnnotationStyle>(stream, CaptureStore.JsonOptions);
-            if (style is not { IsValid: true })
+            if (style is null || !style.IsValidFor(kind))
                 throw new InvalidDataException("Invalid annotation preset.");
             return style;
         }
@@ -35,7 +35,7 @@ public sealed class AnnotationPresetStore(string root)
     public void Save(AnnotationKind kind, int index, AnnotationStyle style)
     {
         var path = PathFor(kind, index);
-        if (!style.IsValid)
+        if (!style.IsValidFor(kind))
             throw new ArgumentException("Invalid annotation style.", nameof(style));
         Directory.CreateDirectory(root);
         CaptureStore.WriteFile(path, stream => JsonSerializer.Serialize(stream, style, CaptureStore.JsonOptions));

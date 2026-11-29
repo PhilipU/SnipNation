@@ -24,6 +24,7 @@ public partial class AnnotationStyleDialog : Window
         var isHighlight = annotation.Kind == AnnotationKind.Highlight;
         var isNumber = annotation.Kind == AnnotationKind.Number;
         var isObscure = annotation.Kind == AnnotationKind.Obscure;
+        var isControl = annotation.Control is not null;
         var textVisibility = isText ? Visibility.Visible : Visibility.Collapsed;
         var numberVisibility = isNumber ? Visibility.Visible : Visibility.Collapsed;
         SizeRow.Visibility = isHighlight ? Visibility.Collapsed : Visibility.Visible;
@@ -41,7 +42,7 @@ public partial class AnnotationStyleDialog : Window
             ? Visibility.Visible : Visibility.Collapsed;
         SizeLabel.Content = annotation.Kind switch
         {
-            AnnotationKind.Text => "Font size",
+            AnnotationKind.Text or AnnotationKind.Control => "Font size",
             AnnotationKind.Number => "Marker size",
             AnnotationKind.Image => "Border width",
             AnnotationKind.Obscure => "Strength",
@@ -58,6 +59,19 @@ public partial class AnnotationStyleDialog : Window
             PreviewFrame.Padding = new Thickness(10);
             PreviewImage.Height = 104;
             PatternRow.Visibility = Visibility.Collapsed;
+        }
+        if (annotation.Control is { } control)
+        {
+            Title = "Control settings";
+            ColorLabel.Content = "Text color";
+            PreviewFrame.Background = Brand.BrushFor("InkBrush");
+            PreviewImage.Height = 104;
+            ControlShapeRow.Visibility = Visibility.Visible;
+            ControlTextBox.Text = annotation.Text;
+            ControlPercentBox.Text = control.Percent.ToString(CultureInfo.InvariantCulture);
+            ControlCheckedBox.IsChecked = control.Checked;
+            SetOptions(ControlShapeBox, Enum.GetValues<ControlShape>(), control.Shape,
+                shape => AnnotationGraphics.ControlDefaults(shape).Name, shape => annotation.Style with { Control = control with { Shape = shape } });
         }
 
         if (isObscure)
@@ -76,7 +90,8 @@ public partial class AnnotationStyleDialog : Window
             ColorBox.ItemsSource = colors;
             ColorBox.SelectedItem = colors.First(option => option.Argb == color);
 
-            double[] sizes = isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] : [2, 3, 4, 5, 6, 8, 10, 12];
+            double[] sizes = isControl ? [10, 12, 13, 14, 16, 18, 20, 24, 28, 32] :
+                isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] : [2, 3, 4, 5, 6, 8, 10, 12];
             SetOptions(SizeBox, sizes.Append(annotation.Size).Distinct().Order(), annotation.Size,
                 size => FormattableString.Invariant($"{size} px"), size => annotation.Style with { Size = size });
         }
@@ -87,7 +102,7 @@ public partial class AnnotationStyleDialog : Window
         if (annotation.Kind == AnnotationKind.Arrow)
             SetOptions(ArrowShapeBox, Enum.GetValues<ArrowheadStyle>(), annotation.Arrowhead, ToolPresets.ArrowShapeLabel,
                 arrow => annotation.Style with { Arrowhead = arrow });
-        if (isText)
+        if (isText || isControl)
             SetOptions(FontBox, Enum.GetValues<AnnotationFont>(), annotation.Font, ToolPresets.FontLabel,
                 font => annotation.Style with { Font = font });
         if (annotation.Kind == AnnotationKind.Frame)
@@ -112,7 +127,8 @@ public partial class AnnotationStyleDialog : Window
 
         _ready = true;
         RefreshPreview();
-        Loaded += (_, _) => (isObscure ? (Control)FilterBox : annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
+        Loaded += (_, _) => (isObscure ? (Control)FilterBox : isControl ? ControlShapeBox :
+            annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
     internal bool SaveAsDefault => DefaultBox.IsChecked == true && DefaultBox.IsEnabled;
@@ -129,7 +145,8 @@ public partial class AnnotationStyleDialog : Window
                     Argb = style.Argb, Size = style.Size,
                     Image = image with { Border = ImageBorderBox.IsChecked == true, Shadow = ImageShadowBox.IsChecked == true }
                 }
-                : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex, _annotation.Text, Number)
+                : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex,
+                    style.Control is null ? _annotation.Text : ControlTextBox.Text.ReplaceLineEndings("\n"), Number)
                     with { Transform = _annotation.Transform };
         }
     }
@@ -141,11 +158,14 @@ public partial class AnnotationStyleDialog : Window
             var color = ColorBox.SelectedItem as ToolPresets.StyleColor;
             var rgb = (color?.Argb ?? _annotation.Argb) & 0x00FFFFFF;
             var alpha = SelectedValue(OpacityBox, (byte)(_annotation.Argb >> 24));
+            var control = _annotation.Control is { } original ? new ControlStyle(
+                SelectedValue(ControlShapeBox, original.Shape), ControlCheckedBox.IsChecked == true,
+                TryReadControlPercent(out var percent) ? percent : original.Percent) : null;
             return new AnnotationStyle(rgb | ((uint)alpha << 24), SelectedValue(SizeBox, _annotation.Size),
                 SelectedValue(PatternBox, _annotation.Pattern), SelectedValue(ArrowShapeBox, _annotation.Arrowhead),
                 BoldBox.IsChecked == true, SelectedValue(FontBox, _annotation.Font), OutlineBox.IsChecked == true,
                 SelectedValue(FrameShapeBox, _annotation.Frame), SelectedValue(NumberShapeBox, _annotation.Marker),
-                SelectedValue(ConnectorBox, _annotation.Connector), SelectedValue(FilterBox, _annotation.Filter));
+                SelectedValue(ConnectorBox, _annotation.Connector), SelectedValue(FilterBox, _annotation.Filter), control);
         }
     }
 
@@ -166,6 +186,12 @@ public partial class AnnotationStyleDialog : Window
                 return;
             }
             Number = number;
+        }
+        if (ControlPercentRow.Visibility == Visibility.Visible && !TryReadControlPercent(out _))
+        {
+            ControlPercentError.Visibility = Visibility.Visible;
+            ControlPercentBox.Focus();
+            return;
         }
         DialogResult = true;
     }
@@ -206,6 +232,34 @@ public partial class AnnotationStyleDialog : Window
         }
 
         var style = SelectedStyle;
+        if (style.Control is { } control)
+        {
+            var showsText = AnnotationGraphics.ControlHasText(control.Shape);
+            var showsPercent = AnnotationGraphics.ControlHasPercent(control.Shape);
+            ControlTextRow.Visibility = ColorRow.Visibility = SizeRow.Visibility = FontRow.Visibility = BoldBox.Visibility =
+                showsText ? Visibility.Visible : Visibility.Collapsed;
+            ControlCheckedBox.Visibility = AnnotationGraphics.ControlHasCheck(control.Shape) ? Visibility.Visible : Visibility.Collapsed;
+            ControlPercentRow.Visibility = showsPercent ? Visibility.Visible : Visibility.Collapsed;
+            if (!showsPercent || TryReadControlPercent(out _))
+                ControlPercentError.Visibility = Visibility.Collapsed;
+            ControlTextLabel.Content = control.Shape switch
+            {
+                ControlShape.Dialog => "Title and body",
+                ControlShape.ListBox or ControlShape.DropDown => "Items",
+                ControlShape.Tabs => "Tab labels",
+                _ => "Text"
+            };
+            ControlTextBox.ToolTip = control.Shape switch
+            {
+                ControlShape.Dialog => "Enter the title on the first line and the message below.",
+                ControlShape.DropDown => "Enter the selected item on the first line and menu options below.",
+                ControlShape.ListBox or ControlShape.Tabs => "Enter one label per line.",
+                _ => null
+            };
+            PatternRow.Visibility = Visibility.Collapsed;
+            PreviewImage.Source = new DrawingImage(AnnotationGraphics.CreateLocal(EditedAnnotation));
+            return;
+        }
         if (_annotation.Kind == AnnotationKind.Obscure)
         {
             SizeRow.Visibility = style.Filter == ObscureFilter.Cover ? Visibility.Collapsed : Visibility.Visible;
@@ -222,6 +276,9 @@ public partial class AnnotationStyleDialog : Window
 
     private bool TryReadNumber(out int number) =>
         int.TryParse(NumberBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number > 0;
+
+    private bool TryReadControlPercent(out int percent) =>
+        int.TryParse(ControlPercentBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out percent) && percent is >= 0 and <= 100;
 
     private void SetOptions<T>(ComboBox box, IEnumerable<T> options, T selected, Func<T, string> label,
         Func<T, AnnotationStyle> getStyle)

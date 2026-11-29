@@ -16,6 +16,9 @@ internal static class AnnotationPreview
     {
         const double width = 88;
         const double height = 48;
+        var (_, text, controlSize) = style.Control is { } control
+            ? AnnotationGraphics.ControlDefaults(control.Shape)
+            : ("", "Aa", default(Size));
         ImagePoint[] points = kind switch
         {
             AnnotationKind.Text => [new(0, 0)],
@@ -23,9 +26,10 @@ internal static class AnnotationPreview
             AnnotationKind.Freehand => [new(0, 4), new(9, 9), new(18, 7), new(29, -5), new(41, -8), new(53, -4), new(64, -8)],
             AnnotationKind.Frame => [new(0, 0), new(64, 31)],
             AnnotationKind.Number => [new(0, 0), new(49, 13)],
+            AnnotationKind.Control => [new(0, 0), new(controlSize.Width, controlSize.Height)],
             _ => [new(0, 14), new(64, 0)]
         };
-        var annotation = style.CreateAnnotation(kind, points, text: "Aa", number: kind == AnnotationKind.Number ? number : 0);
+        var annotation = style.CreateAnnotation(kind, points, text: text, number: kind == AnnotationKind.Number ? number : 0);
         var mark = AnnotationGraphics.Create(annotation);
         var bounds = mark.Bounds;
         var outlinedText = kind == AnnotationKind.Text && style.Outline;

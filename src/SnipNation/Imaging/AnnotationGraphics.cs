@@ -37,6 +37,11 @@ internal static partial class AnnotationGraphics
             DrawPastedImage(context, annotation, image);
             return group;
         }
+        if (annotation.Control is { } control)
+        {
+            DrawControl(context, annotation, control);
+            return group;
+        }
 
         var points = annotation.Points;
         var start = ToPoint(points[0]);
@@ -106,7 +111,7 @@ internal static partial class AnnotationGraphics
         bounds.Inflate(tolerance, tolerance);
         if (!bounds.Contains(point))
             return false;
-        if (annotation.Kind == AnnotationKind.Text)
+        if (annotation.Kind is AnnotationKind.Text or AnnotationKind.Control)
             return true;
 
         foreach (var item in drawing.Children.OfType<GeometryDrawing>())

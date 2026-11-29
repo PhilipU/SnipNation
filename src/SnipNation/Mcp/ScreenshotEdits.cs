@@ -26,6 +26,10 @@ internal enum ObscureEffect
     VerticalBlur = (int)ObscureFilter.VerticalBlur
 }
 
+internal sealed record ControlStylePatch(ControlShape? Shape = null,
+    [property: Description("Selected state for check boxes, radio buttons, and toggle switches.")] bool? Checked = null,
+    [property: Description("Slider or progress bar value from 0 through 100.")] int? Percent = null);
+
 internal sealed record StylePatch(
     [property: Description("Color as #RRGGBB or #AARRGGBB. Alpha is optional.")] string? Color = null,
     [property: Description("Stroke width, text size, marker diameter, or obscure strength in image pixels. Obscure accepts whole pixels from 1 through 128.")] double? Size = null,
@@ -37,7 +41,8 @@ internal sealed record StylePatch(
     FrameShape? Frame = null,
     NumberShape? Marker = null,
     ConnectorStyle? Connector = null,
-    [property: Description("Blur or pixelation method for an obscure region.")] ObscureEffect? Filter = null)
+    [property: Description("Blur or pixelation method for an obscure region.")] ObscureEffect? Filter = null,
+    [property: Description("Shape and state for a Windows control annotation.")] ControlStylePatch? Control = null)
 {
     internal AnnotationStyle Apply(AnnotationStyle style, AnnotationKind kind)
     {
@@ -55,6 +60,16 @@ internal sealed record StylePatch(
         else if (Size.HasValue && (!double.IsFinite(size) || size <= 0 || size > 512))
             throw new McpException("Style size must be greater than zero and at most 512 pixels.");
 
+        var control = style.Control;
+        if (Control is { } patch)
+        {
+            if (control is null || kind != AnnotationKind.Control)
+                throw new McpException("Control settings require a Windows control annotation.");
+            if (patch.Percent is < 0 or > 100)
+                throw new McpException("The control value must be between 0 and 100.");
+            control = new ControlStyle(patch.Shape ?? control.Shape, patch.Checked ?? control.Checked, patch.Percent ?? control.Percent);
+        }
+
         return style with
         {
             Argb = Color is null ? style.Argb : ReadColor(Color, style.Argb),
@@ -67,7 +82,8 @@ internal sealed record StylePatch(
             Frame = Frame ?? style.Frame,
             Marker = Marker ?? style.Marker,
             Connector = Connector ?? style.Connector,
-            Filter = filter
+            Filter = filter,
+            Control = control
         };
     }
 
@@ -83,17 +99,17 @@ internal sealed record StylePatch(
     internal static object Describe(AnnotationStyle style) => new
     {
         Color = $"#{style.Argb:X8}", style.Size, style.Pattern, style.Arrowhead, style.Bold,
-        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter
+        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter, style.Control
     };
 }
 
 internal sealed record AnnotationPatch(
     [property: Description("Required for add. Keep the existing kind for update.")] AnnotationKind? Kind = null,
-    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, and obscure regions, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
+    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, controls, and obscure regions, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
     ImagePoint[]? Points = null,
     [property: Description("Preset number from 1 to 12. Defaults to 1 for an added annotation.")] int? Preset = null,
     StylePatch? Style = null,
-    string? Text = null,
+    [property: Description("Text annotation or control label. Use separate lines for list items, tab labels, or a dialog title and body.")] string? Text = null,
     [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null,
     [property: Description("Optional affine transform. x' = m11*x + m21*y + x offset; y' = m12*x + m22*y + y offset.")]
     AnnotationTransform? Transform = null);
@@ -179,7 +195,7 @@ internal static class ScreenshotEdits
         var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? defaultPreset : previous.PresetIndex;
         var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? defaultPreset);
         style = patch.Style?.Apply(style, kind) ?? style;
-        var text = patch.Text ?? previous?.Text ?? "";
+        var text = patch.Text ?? previous?.Text ?? (style.Control is { } control ? AnnotationGraphics.ControlDefaults(control.Shape).Text : "");
         var number = kind == AnnotationKind.Number ? patch.Number ?? previous?.Number ?? nextNumber : 0;
         if (kind == AnnotationKind.Text && string.IsNullOrWhiteSpace(text))
             throw new McpException("Provide text for the text annotation.");

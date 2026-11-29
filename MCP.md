@@ -56,4 +56,6 @@ Add a number with one point for the badge or two points for a badge and connecto
 
 Use `transform` to rotate, scale, or move an annotation relative to its `points`. Its `m11`, `m12`, `m21`, and `m22` fields describe the linear transform. Its `x` and `y` fields are offsets in image pixels.
 
+For a `control` annotation, give two opposite corners and choose a preset or set `style.control.shape` to a value returned by `list_presets`. Use `text` for labels. In a drop-down, put the selected item on the first line and the open menu options on subsequent lines. A list or tab strip uses one label per line, and a dialog uses a title followed by its body. Use `style.control.checked` for selection states and `style.control.percent` for slider or progress values from 0 to 100.
+
 An edit batch uses the revision of the saved screenshot. If it changed elsewhere, call `get_screenshot` and review the new edits before retrying. Each operation uses the state produced by the preceding operations. The full-resolution original is kept when edits or a crop are saved.

@@ -154,7 +154,9 @@ public partial class EditorWindow
         }
     };
 
-    private void EditAnnotationStyle(object sender, RoutedEventArgs e)
+    private void EditAnnotationStyle(object sender, RoutedEventArgs e) => EditSelectedStyle();
+
+    private void EditSelectedStyle()
     {
         if (_selected < 0)
             return;

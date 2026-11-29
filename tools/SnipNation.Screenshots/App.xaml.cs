@@ -127,13 +127,14 @@ public partial class ScreenshotApp : Application
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
         SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
-            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure)));
+            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure or AnnotationKind.Control)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
         SaveCaptureOverlay(firstPage, output);
         var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
         await SaveEditorTools(firstPage, store, presets, output, ci);
         await SaveStyleOptions(drawing, presets, output);
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
+        await SaveWindowsControls(firstPage, store, presets, output, ci);
         if (ci)
         {
             await VerifyAnnotationClipboard(firstPage, store, presets);
@@ -383,7 +384,14 @@ public partial class ScreenshotApp : Application
             var firstIcon = (tool.Content as Image)?.Source
                 ?? throw new InvalidOperationException($"The active {kind} tool did not show its preset icon.");
 
-            if (kind == AnnotationKind.Obscure)
+            if (kind == AnnotationKind.Control)
+            {
+                var styles = buttons.Children.Cast<Button>().Select(button => presets.Get(kind, (int)button.Tag)).ToArray();
+                if (!styles.Select(style => style.Control!.Shape).SequenceEqual(Enum.GetValues<ControlShape>()) ||
+                    styles.Any(style => style.Argb != 0xFF242424))
+                    throw new InvalidOperationException("Windows controls should offer twelve different shapes in gray.");
+            }
+            else if (kind == AnnotationKind.Obscure)
             {
                 var styles = buttons.Children.Cast<Button>().Select(button => presets.Get(kind, (int)button.Tag)).ToArray();
                 if (styles.Distinct().Count() != styles.Length || styles.Select(style => style.Filter).Distinct().Count() != 6 ||
@@ -413,6 +421,7 @@ public partial class ScreenshotApp : Application
                 AnnotationKind.Frame => "presets-frame.png",
                 AnnotationKind.Number => "presets-number.png",
                 AnnotationKind.Obscure => "presets-obscure.png",
+                AnnotationKind.Control => "presets-controls.png",
                 _ => null
             };
             if (file is not null)
