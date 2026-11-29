@@ -19,13 +19,23 @@ internal static class Program
         VelopackApp.Build()
             .SetLocator(locator)
             .SetAutoApplyOnStartup(primary && UpdateService.CanAutoApply(locator, UserSettings.LoadPreferences().UpdateChannel))
-            .OnAfterInstallFastCallback(_ => UserSettings.SetLogonStartup(true))
-            .OnBeforeUninstallFastCallback(_ => UserSettings.SetLogonStartup(false))
+            .OnAfterInstallFastCallback(_ =>
+            {
+                UserSettings.SetLogonStartup(true);
+                UserSettings.SaveShortcut(CaptureShortcut.Print);
+                UserSettings.TakePrintScreen();
+            })
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                UserSettings.SetLogonStartup(false);
+                UserSettings.RestorePrintScreen();
+            })
             .Run();
 
         if (!primary)
             return 0;
 
+        NativeMethods.SetCurrentProcessExplicitAppUserModelID("SnipNation");
         var app = new App();
         app.InitializeComponent();
         return app.Run();

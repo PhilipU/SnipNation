@@ -46,7 +46,7 @@ try {
         'pack', '--packId', 'SnipNation', '--packTitle', 'SnipNation', '--packVersion', $Version,
         '--packDir', $publish, '--mainExe', 'SnipNation.exe', '--runtime', 'win11-x64', '--channel', $Channel,
         '--icon', $icon, '--splashImage', $splash, '--splashProgressColor', $palette.accent,
-        '--shortcuts', 'StartMenuRoot', '--delta', 'None', '--outputDir', $packages
+        '--shortcuts', 'StartMenuRoot', '--aumid', 'SnipNation', '--delta', 'None', '--outputDir', $packages
     )
     & dotnet @packArgs
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the installer.' }

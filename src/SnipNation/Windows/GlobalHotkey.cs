@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using static SnipNation.Windows.NativeMethods;
 
@@ -15,36 +16,87 @@ internal sealed class GlobalHotkey : IDisposable
     {
         ParentWindow = new nint(-3) // HWND_MESSAGE
     });
+    private readonly KeyboardCallback _printScreen;
+    private nint _hook;
+    private bool _printHeld;
 
     internal GlobalHotkey()
     {
         _messages.AddHook(HandleMessage);
+        _printScreen = HandlePrintScreen;
     }
 
     internal event Action? Pressed;
     internal CaptureShortcut? Registered { get; private set; }
 
-    internal bool TryRegister(CaptureShortcut shortcut)
+    internal bool TryRegister(CaptureShortcut shortcut, bool renew = false)
     {
-        if (Registered == shortcut)
+        if (Registered == shortcut && (!renew || shortcut != CaptureShortcut.Print))
             return true;
 
-        var modifiers = NoRepeat | (shortcut == CaptureShortcut.Alternate ? ControlAndShift : 0);
-        if (!RegisterHotKey(_messages.Handle, (int)shortcut, modifiers, PrintScreen))
-            return false;
+        if (shortcut == CaptureShortcut.Print)
+        {
+            const int lowLevelKeyboard = 13;
+            var hook = SetWindowsHookEx(lowLevelKeyboard, _printScreen, GetModuleHandle(null), 0);
+            if (hook == 0)
+                return false;
 
-        if (Registered is { } previous)
-            UnregisterHotKey(_messages.Handle, (int)previous);
+            RemoveShortcut();
+            _hook = hook;
+        }
+        else
+        {
+            if (!RegisterHotKey(_messages.Handle, (int)shortcut, NoRepeat | ControlAndShift, PrintScreen))
+                return false;
+            RemoveShortcut();
+        }
+
         Registered = shortcut;
         return true;
     }
 
     public void Dispose()
     {
-        if (Registered is { } shortcut)
-            UnregisterHotKey(_messages.Handle, (int)shortcut);
+        RemoveShortcut();
         _messages.Dispose();
     }
+
+    private void RemoveShortcut()
+    {
+        if (_hook != 0)
+        {
+            UnhookWindowsHookEx(_hook);
+            _hook = 0;
+            _printHeld = false;
+        }
+        if (Registered == CaptureShortcut.Alternate)
+            UnregisterHotKey(_messages.Handle, (int)CaptureShortcut.Alternate);
+    }
+
+    private nint HandlePrintScreen(int code, nint message, nint data)
+    {
+        if (code == 0 && Marshal.ReadInt32(data) == PrintScreen)
+        {
+            if (message.ToInt32() == 0x0100)
+            {
+                if (!_printHeld && !IsDown(0x10) && !IsDown(0x11) && !IsDown(0x12) && !IsDown(0x5B) && !IsDown(0x5C))
+                {
+                    _printHeld = true;
+                    _ = _messages.Dispatcher.InvokeAsync(() => Pressed?.Invoke());
+                }
+                if (_printHeld)
+                    return 1;
+            }
+            else if (message.ToInt32() is 0x0101 or 0x0105 && _printHeld)
+            {
+                _printHeld = false;
+                return 1;
+            }
+        }
+        return CallNextHookEx(0, code, message, data);
+    }
+
+    private static bool IsDown(int key) => GetAsyncKeyState(key) < 0;
 
     private nint HandleMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {

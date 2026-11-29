@@ -21,9 +21,6 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
         }
 
         _window = null;
-        if (_region is not null)
-            return;
-
         foreach (var window in windowsInZOrder)
         {
             if (window.Contains(point))
@@ -48,18 +45,15 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
 
         Move(point);
         _anchor = null;
-        if (!_dragging)
-            return Confirm();
-
+        var result = Confirm();
+        _region = null;
         _dragging = false;
-        Move(point);
-        return null;
+        return result;
     }
 
     public void CancelPress()
     {
-        if (_dragging)
-            _region = null;
+        _region = null;
         _anchor = null;
         _dragging = false;
     }

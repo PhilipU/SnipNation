@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,6 +27,8 @@ public partial class GalleryWindow : Window
     }
 
     internal event Action? CaptureRequested;
+    internal event Action? SettingsRequested;
+    internal event Action? UpdateCheckRequested;
     internal event Action<CaptureFile>? EditRequested;
     internal event Action<CaptureFile>? CopyRequested;
     internal nint PreviousForeground { get; private set; }
@@ -38,7 +42,7 @@ public partial class GalleryWindow : Window
 
         if (!IsVisible)
             Show();
-        PlaceAtTray();
+        ScrollToNewest();
         if (activate)
             Activate();
     }
@@ -58,25 +62,43 @@ public partial class GalleryWindow : Window
     internal void AddOrUpdate(CaptureFile capture, ImageSource? preview, bool replace = true)
     {
         var item = new GalleryItem(capture, preview);
-        for (var index = 0; index < _items.Count; index++)
+        var index = 0;
+        while (index < _items.Count && string.CompareOrdinal(_items[index].Capture.Id, capture.Id) < 0)
+            index++;
+        if (index < _items.Count && _items[index].Capture.Id == capture.Id)
         {
-            var order = StringComparer.Ordinal.Compare(capture.Id, _items[index].Capture.Id);
-            if (order == 0)
-            {
-                if (replace)
-                    _items[index] = item;
-                return;
-            }
-            if (order > 0)
-            {
-                _items.Insert(index, item);
-                if (_items.Count > HistoryLimit)
-                    _items.RemoveAt(HistoryLimit);
-                return;
-            }
+            if (replace)
+                _items[index] = item;
+            return;
         }
-        if (_items.Count < HistoryLimit)
-            _items.Add(item);
+        if (index == 0 && _items.Count == HistoryLimit)
+            return;
+
+        var newest = index == _items.Count;
+        _items.Insert(index, item);
+        if (_items.Count > HistoryLimit)
+            _items.RemoveAt(0);
+        if (newest && IsVisible)
+            ScrollToNewest();
+    }
+
+    private void ScrollToNewest()
+    {
+        if (_items.Count > 0)
+            PreviewList.ScrollIntoView(_items[^1]);
+    }
+
+    internal void SetUpdateState(UpdateState state)
+    {
+        UpdateStatus.Text = state switch
+        {
+            UpdateState.Checking => "Checking for updates…",
+            UpdateState.UpToDate => "Up to date",
+            UpdateState.Available => "Update available",
+            UpdateState.Failed => "Could not check for updates",
+            _ => "Updates unavailable"
+        };
+        CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Unavailable);
     }
 
     internal void ShowStatus(string? status)
@@ -88,8 +110,34 @@ public partial class GalleryWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(Handle)?.AddHook(WindowMessage);
         PlaceAtTray();
     }
+
+    private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        const int moving = 0x0216;
+        if (message != moving || lParam == 0)
+            return 0;
+
+        var proposed = Marshal.PtrToStructure<NativeMethods.NativeRect>(lParam);
+        var workArea = Screen.FromRectangle(System.Drawing.Rectangle.FromLTRB(
+            proposed.Left, proposed.Top, proposed.Right, proposed.Bottom)).WorkingArea;
+        var threshold = Math.Max(1, (int)Math.Round(14 * NativeMethods.GetDpiForWindow(hwnd) / 96.0));
+        var dx = SnapOffset(proposed.Left, proposed.Right, workArea.Left, workArea.Right, threshold);
+        var dy = SnapOffset(proposed.Top, proposed.Bottom, workArea.Top, workArea.Bottom, threshold);
+        proposed.Left += dx;
+        proposed.Right += dx;
+        proposed.Top += dy;
+        proposed.Bottom += dy;
+        Marshal.StructureToPtr(proposed, lParam, fDeleteOld: false);
+        handled = true;
+        return 1;
+    }
+
+    private static int SnapOffset(int start, int end, int workStart, int workEnd, int distance) =>
+        Math.Abs(workStart - start) <= distance ? workStart - start :
+        Math.Abs(workEnd - end) <= distance ? workEnd - end : 0;
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -121,6 +169,22 @@ public partial class GalleryWindow : Window
     }
 
     private void ScreenshotClicked(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke();
+
+    private void SettingsClicked(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    private void CheckUpdatesClicked(object sender, RoutedEventArgs e) => UpdateCheckRequested?.Invoke();
+
+    private void RepositoryClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(UpdateService.Repository) { UseShellExecute = true });
+        }
+        catch (Win32Exception)
+        {
+            ShowStatus("Could not open the repository.");
+        }
+    }
 
     private void CloseClicked(object sender, RoutedEventArgs e) => Hide();
 

@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Imaging;
@@ -8,6 +10,8 @@ namespace SnipNation.Editor;
 
 internal static class AnnotationPreview
 {
+    private static readonly Lazy<BitmapSource> FilterSample = new(CreateFilterSample);
+
     internal static DrawingImage Render(AnnotationKind kind, AnnotationStyle style, int number = 1)
     {
         const double width = 88;
@@ -15,14 +19,14 @@ internal static class AnnotationPreview
         ImagePoint[] points = kind switch
         {
             AnnotationKind.Text => [new(0, 0)],
-            AnnotationKind.Highlight => [new(0, 0), new(width, height)],
+            AnnotationKind.Highlight or AnnotationKind.Obscure => [new(0, 0), new(width, height)],
             AnnotationKind.Freehand => [new(0, 4), new(9, 9), new(18, 7), new(29, -5), new(41, -8), new(53, -4), new(64, -8)],
             AnnotationKind.Frame => [new(0, 0), new(64, 31)],
             AnnotationKind.Number => [new(0, 0), new(49, 13)],
             _ => [new(0, 14), new(64, 0)]
         };
-        var mark = AnnotationGraphics.Create(style.CreateAnnotation(kind, points, text: "Aa",
-            number: kind == AnnotationKind.Number ? number : 0));
+        var annotation = style.CreateAnnotation(kind, points, text: "Aa", number: kind == AnnotationKind.Number ? number : 0);
+        var mark = AnnotationGraphics.Create(annotation);
         var bounds = mark.Bounds;
         var outlinedText = kind == AnnotationKind.Text && style.Outline;
         var useDarkPaper = kind != AnnotationKind.Highlight &&
@@ -32,7 +36,9 @@ internal static class AnnotationPreview
         using (var context = sample.Open())
         {
             context.DrawRectangle(paper, null, new Rect(0, 0, width, height));
-            if (kind == AnnotationKind.Highlight)
+            if (kind == AnnotationKind.Obscure && style.Filter != ObscureFilter.Cover)
+                Images.Draw(context, FilterSample.Value, new Size(width, height), [annotation with { Size = style.Size * 0.6 }]);
+            else if (kind is AnnotationKind.Highlight or AnnotationKind.Obscure)
             {
                 context.DrawDrawing(mark);
             }
@@ -49,5 +55,22 @@ internal static class AnnotationPreview
         var image = new DrawingImage(sample);
         image.Freeze();
         return image;
+    }
+
+    private static BitmapSource CreateFilterSample()
+    {
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen())
+        {
+            drawing.DrawRectangle(Brand.BrushFor("InkBrush"), null, new Rect(0, 0, 88, 48));
+            var text = new FormattedText("Sample\nimage", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface(Brand.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 17,
+                Brand.BrushFor("PaneBrush"), 1);
+            drawing.DrawText(text, new Point(10, 3));
+        }
+        var bitmap = new RenderTargetBitmap(88, 48, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
     }
 }

@@ -13,6 +13,9 @@ internal static class UserSettings
     private const string SettingsKey = @"Software\SnipNation";
     private const string Name = "SnipNation";
     private const string ShortcutName = "CaptureShortcut";
+    private const string KeyboardKey = @"Control Panel\Keyboard";
+    private const string SnippingShortcut = "PrintScreenKeyForSnippingEnabled";
+    private const string PreviousPrintScreen = "PreviousPrintScreen";
     private const string ScreenshotFolderName = "ScreenshotFolder";
     private const string PreferencesName = "Preferences";
 
@@ -62,6 +65,48 @@ internal static class UserSettings
     }
 
     internal static bool SaveShortcut(CaptureShortcut shortcut) => SaveValue(ShortcutName, (int)shortcut);
+
+    internal static bool TakePrintScreen()
+    {
+        try
+        {
+            using var keyboard = Registry.CurrentUser.CreateSubKey(KeyboardKey);
+            using var settings = Registry.CurrentUser.CreateSubKey(SettingsKey);
+            if (settings.GetValue(PreviousPrintScreen) is null)
+                settings.SetValue(PreviousPrintScreen, keyboard.GetValue(SnippingShortcut) is int previous ? previous : -1);
+            keyboard.SetValue(SnippingShortcut, 0);
+            return true;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            Trace.TraceWarning("Register Print Screen: {0}", error.Message);
+            return false;
+        }
+    }
+
+    internal static void RestorePrintScreen()
+    {
+        try
+        {
+            using var settings = Registry.CurrentUser.OpenSubKey(SettingsKey, writable: true);
+            if (settings?.GetValue(PreviousPrintScreen) is not int previous)
+                return;
+
+            using var keyboard = Registry.CurrentUser.OpenSubKey(KeyboardKey, writable: true);
+            if (keyboard?.GetValue(SnippingShortcut) is 0)
+            {
+                if (previous == -1)
+                    keyboard.DeleteValue(SnippingShortcut, throwOnMissingValue: false);
+                else
+                    keyboard.SetValue(SnippingShortcut, previous);
+            }
+            settings.DeleteValue(PreviousPrintScreen, throwOnMissingValue: false);
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            Trace.TraceWarning("Restore Print Screen: {0}", error.Message);
+        }
+    }
 
     internal static AppPreferences LoadPreferences()
     {

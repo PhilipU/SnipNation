@@ -11,9 +11,18 @@ internal enum UpdateChannel
     Beta
 }
 
+internal enum UpdateState
+{
+    Unavailable,
+    Checking,
+    UpToDate,
+    Available,
+    Failed
+}
+
 internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? preferred)
 {
-    private const string Repository = "https://github.com/PhilipU/SnipNation";
+    internal const string Repository = "https://github.com/PhilipU/SnipNation";
     private const string StableFeed = "win";
     private const string BetaFeed = "beta";
     private readonly SemaphoreSlim _checkRequested = new(0, 1);
@@ -51,13 +60,13 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             AllowVersionDowngrade = channel == UpdateChannel.Stable && locator.Channel == BetaFeed
         }, locator);
 
-    internal async Task RunAsync(Action<UpdateChannel, VelopackAsset> ready, CancellationToken cancellationToken)
+    internal async Task RunAsync(Action<UpdateChannel, UpdateState, VelopackAsset?> report, CancellationToken cancellationToken)
     {
         try
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                await CheckAsync(Channel, ready, cancellationToken);
+                await CheckAsync(Channel, report, cancellationToken);
                 await _checkRequested.WaitAsync(TimeSpan.FromDays(1), cancellationToken);
             }
         }
@@ -66,15 +75,19 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         }
     }
 
-    private async Task CheckAsync(UpdateChannel channel, Action<UpdateChannel, VelopackAsset> ready,
+    private async Task CheckAsync(UpdateChannel channel, Action<UpdateChannel, UpdateState, VelopackAsset?> report,
         CancellationToken cancellationToken)
     {
         try
         {
+            report(channel, UpdateState.Checking, null);
             var manager = CreateManager(channel);
             var update = await manager.CheckForUpdatesAsync();
             if (update is null || !IsForChannel(locator, update.TargetFullRelease, channel))
+            {
+                report(channel, UpdateState.UpToDate, null);
                 return;
+            }
 
             await _packageLock.WaitAsync(cancellationToken);
             try
@@ -83,7 +96,7 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
                     return;
                 await manager.DownloadUpdatesAsync(update, cancelToken: cancellationToken);
                 if (!cancellationToken.IsCancellationRequested && channel == Channel)
-                    ready(channel, update.TargetFullRelease);
+                    report(channel, UpdateState.Available, update.TargetFullRelease);
             }
             finally
             {
@@ -93,6 +106,7 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Trace.TraceWarning("Update check: {0}", error.Message);
+            report(channel, UpdateState.Failed, null);
         }
     }
 

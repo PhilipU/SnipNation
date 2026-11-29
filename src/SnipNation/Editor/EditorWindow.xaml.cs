@@ -32,7 +32,10 @@ public partial class EditorWindow : Window
     private AnnotationStyle? _gestureStyle;
     private int _gestureNumber;
     private bool _movingNumberTarget;
+    private ElementHandle? _elementHandle;
     private PixelRect? _cropSelection;
+    private PixelRect? _cropStart;
+    private CropEdge _cropEdge;
     private bool _fit = true;
     private bool _applying;
 
@@ -44,23 +47,25 @@ public partial class EditorWindow : Window
         _edits = _saved = document.Edits;
         _savedRevision = document.Revision;
         _image = Images.Crop(original, _edits.Crop);
-        _surface = new EditorSurface(_image) { LayoutTransform = _scale, Cursor = Cursors.Arrow };
+        _surface = new EditorSurface(_image) { Cursor = Cursors.Arrow };
         InitializeComponent();
 
+        ImageLayout.LayoutTransform = _scale;
         CanvasHost.Child = _surface;
         _surface.MouseLeftButtonDown += BeginGesture;
         _surface.MouseMove += MovePointer;
         _surface.MouseLeftButtonUp += EndGesture;
-        var settings = new MenuItem { Header = "Settings" };
+        var settings = AnnotationMenuItem("Settings", "settings");
         settings.Click += EditAnnotationStyle;
-        var copy = new MenuItem { Header = "Copy element", InputGestureText = "Ctrl+C" };
+        var copy = AnnotationMenuItem("Copy", "copy");
+        copy.InputGestureText = "Ctrl+C";
         copy.Click += async (_, _) => await CopySelectionAsync();
         _surface.ContextMenu = new ContextMenu { Items = { settings, copy } };
         _surface.ContextMenuOpening += AnnotationMenuOpening;
         _surface.LostMouseCapture += (_, _) =>
         {
             if (_anchor is not null && IsCropping)
-                _cropSelection = null;
+                _cropSelection = _cropStart;
             ClearGesture();
         };
         Loaded += (_, _) => FitToViewport();
@@ -70,6 +75,7 @@ public partial class EditorWindow : Window
     internal event Action? Saved;
 
     private Annotation[] Annotations => _edits.Annotations;
+    private Annotation? SelectedAnnotation => _selected >= 0 ? Annotations[_selected] : null;
     private bool IsDirty => _edits != _saved;
     private bool IsCropping => CropButton.IsChecked == true;
 
@@ -81,6 +87,7 @@ public partial class EditorWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        FinishInlineText(apply: true);
         if (_applying)
             e.Cancel = true;
         else if (IsDirty)
@@ -97,11 +104,15 @@ public partial class EditorWindow : Window
         if (!IsLoaded)
             return;
 
+        FinishInlineText(apply: true);
         ClearGesture();
         ClosePresets();
+        ResetToolIcon();
         _tool = Enum.TryParse<AnnotationKind>((string?)((RadioButton)sender).Tag, out var kind) ? kind : null;
+        _toolButton = _tool is null ? null : (RadioButton)sender;
         _activePreset = AnnotationPresetStore.IndexAt(0);
         _selected = -1;
+        UpdateToolIcon();
         UpdateCursor();
         UpdateView();
     }
@@ -125,27 +136,24 @@ public partial class EditorWindow : Window
         var cursor = e.GetPosition(_surface);
         if (!IsCropping && _tool == AnnotationKind.Text)
         {
-            if (TextDialog.Edit(this, "") is { Length: > 0 } text)
-                Add(_presets.Get(AnnotationKind.Text, _activePreset)
-                    .CreateAnnotation(AnnotationKind.Text, [ImagePosition(cursor)], _activePreset, text));
+            StartInlineText(_presets.Get(AnnotationKind.Text, _activePreset)
+                .CreateAnnotation(AnnotationKind.Text, [ImagePosition(cursor)], _activePreset));
             e.Handled = true;
             return;
         }
 
         if (!IsCropping && _tool is null)
         {
-            _imageHandle = SelectedImage is { } image ? ImageTransform.HitHandle(image, cursor, _scale.ScaleX) : null;
-            if (_imageHandle is null && (_selected < 0 || !IsNumberTarget(Annotations[_selected], cursor)))
+            _elementHandle = SelectedAnnotation is { } selected ? ElementTransform.HitHandle(selected, cursor, _scale.ScaleX) : null;
+            if (_elementHandle is null && (_selected < 0 || !IsNumberTarget(Annotations[_selected], cursor)))
                 _selected = FindAnnotation(cursor);
             UpdateView();
             if (_selected < 0)
                 return;
-            _movingNumberTarget = IsNumberTarget(Annotations[_selected], cursor);
-            if (e.ClickCount == 2 && Annotations[_selected].Kind == AnnotationKind.Text)
+            _movingNumberTarget = _elementHandle is null && IsNumberTarget(Annotations[_selected], cursor);
+            if (_elementHandle is null && e.ClickCount == 2 && Annotations[_selected].Kind == AnnotationKind.Text)
             {
-                var mark = Annotations[_selected];
-                if (TextDialog.Edit(this, mark.Text) is { Length: > 0 } text && text != mark.Text)
-                    ReplaceSelected(mark with { Text = text });
+                StartInlineText(Annotations[_selected], _selected);
                 e.Handled = true;
                 return;
             }
@@ -157,8 +165,8 @@ public partial class EditorWindow : Window
             _anchor = point;
             if (IsCropping)
             {
-                _cropSelection = null;
-                UpdateView();
+                _cropStart = _cropSelection;
+                _cropEdge = _cropSelection is { } area ? CropRegion.HitTest(area, cursor, 7 / _scale.ScaleX) : CropEdge.None;
             }
             else
             {
@@ -172,7 +180,7 @@ public partial class EditorWindow : Window
             }
         }
         else
-            _imageHandle = null;
+            _elementHandle = null;
         e.Handled = true;
     }
 
@@ -181,8 +189,10 @@ public partial class EditorWindow : Window
         var pointer = e.GetPosition(_surface);
         if (_anchor is not null)
             UpdateGesture(ImagePosition(pointer));
-        else if (_tool is null && !IsCropping)
-            _surface.Cursor = ImageCursor(pointer);
+        else if (IsCropping && _cropSelection is { } crop)
+            _surface.Cursor = CropRegion.CursorFor(CropRegion.HitTest(crop, pointer, 7 / _scale.ScaleX));
+        else if (_tool is null)
+            _surface.Cursor = SelectionCursor(pointer);
     }
 
     private void EndGesture(object sender, MouseButtonEventArgs e)
@@ -213,18 +223,20 @@ public partial class EditorWindow : Window
         var moved = dx * dx + dy * dy >= 1;
         if (IsCropping)
         {
-            _cropSelection = Math.Abs(dx) >= 1 && Math.Abs(dy) >= 1
+            _cropSelection = _cropStart is { } crop && _cropEdge != CropEdge.None
+                ? CropRegion.Resize(crop, _cropEdge, new Vector(dx, dy), _image.PixelWidth, _image.PixelHeight)
+                : Math.Abs(dx) >= 1 && Math.Abs(dy) >= 1
                 ? PixelRect.FromEdges(
                     (int)Math.Floor(Math.Min(start.X, point.X)), (int)Math.Floor(Math.Min(start.Y, point.Y)),
                     (int)Math.Ceiling(Math.Max(start.X, point.X)), (int)Math.Ceiling(Math.Max(start.Y, point.Y)))
-                : null;
+                : _cropStart;
         }
         else if (_tool is not { } kind)
         {
             if (!moved)
                 _preview = null;
-            else if (_imageHandle is { } handle && SelectedImage is { } image)
-                _preview = ImageTransform.Drag(image, handle, new Point(start.X, start.Y), new Point(point.X, point.Y),
+            else if (_elementHandle is { } handle && SelectedAnnotation is { } annotation)
+                _preview = ElementTransform.Drag(annotation, handle, new Point(start.X, start.Y), new Point(point.X, point.Y),
                     Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
             else
                 _preview = MoveSelection(dx, dy);
@@ -247,7 +259,7 @@ public partial class EditorWindow : Window
         }
         else
         {
-            var valid = kind is AnnotationKind.Highlight or AnnotationKind.Frame
+            var valid = kind is AnnotationKind.Highlight or AnnotationKind.Frame or AnnotationKind.Obscure
                 ? Math.Abs(dx) >= 1 && Math.Abs(dy) >= 1
                 : moved;
             _preview = valid ? _gestureStyle!.CreateAnnotation(kind, [start, point], _activePreset) : null;
@@ -257,18 +269,19 @@ public partial class EditorWindow : Window
 
     private bool IsNumberTarget(Annotation annotation, Point point) =>
         annotation is { Kind: AnnotationKind.Number, Points: [_, var target] } &&
-        (point - new Point(target.X, target.Y)).Length <= 7 / _scale.ScaleX;
+        (point - AnnotationGraphics.Placement(annotation).Transform(new Point(target.X, target.Y))).Length <= 7 / _scale.ScaleX;
 
     private Annotation MoveSelection(double dx, double dy)
     {
         var annotation = Annotations[_selected];
-        if (annotation is not { Kind: AnnotationKind.Number, Points.Length: 2 })
+        if (!_movingNumberTarget)
             return annotation.Offset(dx, dy);
 
         var points = (ImagePoint[])annotation.Points.Clone();
-        var index = _movingNumberTarget ? 1 : 0;
-        var point = points[index];
-        points[index] = new ImagePoint(point.X + dx, point.Y + dy);
+        var inverse = AnnotationGraphics.Placement(annotation);
+        inverse.Invert();
+        var delta = inverse.Transform(new Vector(dx, dy));
+        points[1] = new ImagePoint(points[1].X + delta.X, points[1].Y + delta.Y);
         return annotation with { Points = points };
     }
 
@@ -280,7 +293,8 @@ public partial class EditorWindow : Window
         _preview = null;
         _gestureStyle = null;
         _movingNumberTarget = false;
-        _imageHandle = null;
+        _elementHandle = null;
+        _cropStart = null;
         _stroke.Clear();
         _surface.ReleaseMouseCapture();
         UpdateView();
@@ -288,7 +302,7 @@ public partial class EditorWindow : Window
 
     private ImagePoint ImagePosition(Point point)
     {
-        if (!IsCropping && _tool is null && SelectedImage is not null)
+        if (!IsCropping && _tool is null && SelectedAnnotation is not null)
             return new ImagePoint(point.X, point.Y);
 
         var inset = IsCropping ? 0 : 1;
@@ -298,11 +312,16 @@ public partial class EditorWindow : Window
 
     private void CropModeChanged(object sender, RoutedEventArgs e)
     {
+        FinishInlineText(apply: true);
         ClearGesture();
         ClosePresets();
         CropActions.Visibility = IsCropping ? Visibility.Visible : Visibility.Collapsed;
         ToolRail.IsEnabled = !IsCropping;
-        _cropSelection = null;
+        if (IsCropping)
+            ResetToolIcon();
+        else
+            UpdateToolIcon();
+        _cropSelection = IsCropping ? new PixelRect(0, 0, _image.PixelWidth, _image.PixelHeight) : null;
         _selected = -1;
         UpdateCursor();
         UpdateView();
@@ -373,7 +392,11 @@ public partial class EditorWindow : Window
         RedoButton.IsEnabled = _redo.Count > 0;
         SaveButton.IsEnabled = IsDirty;
         ApplyCropButton.IsEnabled = _cropSelection is not null && _anchor is null;
-        _surface.SetView(Annotations, _selected, _preview, _tool is null, _scale.ScaleX, _cropSelection);
+        if (_textEdit is { } text)
+            _surface.SetView(Annotations, _textIndex, text with { Text = InlineText.Text }, _textIndex >= 0, _scale.ScaleX,
+                _cropSelection, showSelection: false);
+        else
+            _surface.SetView(Annotations, _selected, _preview, _tool is null, _scale.ScaleX, _cropSelection);
     }
 
     private bool Save()
@@ -466,6 +489,20 @@ public partial class EditorWindow : Window
 
     private void EditorKeyDown(object sender, KeyEventArgs e)
     {
+        if (_textEdit is not null)
+        {
+            if (e.Key == Key.Escape || e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                FinishInlineText(apply: e.Key == Key.Enter);
+                _surface.Focus();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key != Key.S || Keyboard.Modifiers != ModifierKeys.Control)
+                return;
+            FinishInlineText(apply: true);
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Control)
         {
             switch (e.Key)
@@ -529,6 +566,7 @@ public partial class EditorWindow : Window
         if (Math.Abs(scale - _scale.ScaleX) < 0.0001)
             return;
         _scale.ScaleX = _scale.ScaleY = scale;
+        ZoomText.Text = FormattableString.Invariant($"{scale * 100:0}%");
         UpdateView();
     }
 

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Imaging;
@@ -13,6 +14,7 @@ public partial class EditorWindow
 {
     private readonly ToolPresets _presets;
     private RadioButton? _presetAnchor;
+    private RadioButton? _toolButton;
     private int _activePreset;
 
     private void ToolClicked(object sender, RoutedEventArgs e)
@@ -53,8 +55,27 @@ public partial class EditorWindow
     private void PresetClicked(object sender, RoutedEventArgs e)
     {
         _activePreset = (int)((Button)sender).Tag;
+        UpdateToolIcon();
         ClosePresets();
         _surface.Focus();
+    }
+
+    private void ResetToolIcon()
+    {
+        if (_toolButton is not null && _tool is { } previous)
+        {
+            _toolButton.Content = SvgIconExtension.GetIcon(previous.ToString().ToLowerInvariant());
+            _toolButton.ClearValue(ContentControl.ContentTemplateProperty);
+        }
+    }
+
+    private void UpdateToolIcon()
+    {
+        if (_toolButton is not null && _tool is { } kind)
+        {
+            _toolButton.ContentTemplate = null;
+            _toolButton.Content = new Image { Width = 38, Height = 25, Source = AnnotationPreview.Render(kind, _presets.Get(kind, _activePreset)) };
+        }
     }
 
     private void ClosePresets()
@@ -121,6 +142,17 @@ public partial class EditorWindow
         _selected = index;
         UpdateView();
     }
+
+    private static MenuItem AnnotationMenuItem(string title, string icon) => new()
+    {
+        Header = title,
+        Icon = new System.Windows.Shapes.Path
+        {
+            Data = SvgIconExtension.GetIcon(icon), Width = 15, Height = 15, Stretch = Stretch.Uniform,
+            Stroke = Brand.BrushFor("InkBrush"), StrokeThickness = 1.3,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
+        }
+    };
 
     private void EditAnnotationStyle(object sender, RoutedEventArgs e)
     {

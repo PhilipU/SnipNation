@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SnipNation.Branding;
@@ -22,6 +23,7 @@ public partial class AnnotationStyleDialog : Window
         var isText = annotation.Kind == AnnotationKind.Text;
         var isHighlight = annotation.Kind == AnnotationKind.Highlight;
         var isNumber = annotation.Kind == AnnotationKind.Number;
+        var isObscure = annotation.Kind == AnnotationKind.Obscure;
         var textVisibility = isText ? Visibility.Visible : Visibility.Collapsed;
         var numberVisibility = isNumber ? Visibility.Visible : Visibility.Collapsed;
         SizeRow.Visibility = isHighlight ? Visibility.Collapsed : Visibility.Visible;
@@ -34,6 +36,7 @@ public partial class AnnotationStyleDialog : Window
         NumberShapeRow.Visibility = numberVisibility;
         ConnectorRow.Visibility = numberVisibility;
         NumberRow.Visibility = numberVisibility;
+        FilterRow.Visibility = isObscure ? Visibility.Visible : Visibility.Collapsed;
         DefaultBox.Visibility = annotation.PresetIndex is { } index && AnnotationPresetStore.IsEditable(index)
             ? Visibility.Visible : Visibility.Collapsed;
         SizeLabel.Content = annotation.Kind switch
@@ -41,6 +44,7 @@ public partial class AnnotationStyleDialog : Window
             AnnotationKind.Text => "Font size",
             AnnotationKind.Number => "Marker size",
             AnnotationKind.Image => "Border width",
+            AnnotationKind.Obscure => "Strength",
             _ => "Width"
         };
         if (annotation.Image is { } image)
@@ -63,18 +67,40 @@ public partial class AnnotationStyleDialog : Window
         ColorBox.ItemsSource = colors;
         ColorBox.SelectedItem = colors.First(option => option.Argb == color);
 
-        double[] sizes = isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] : [2, 3, 4, 5, 6, 8, 10, 12];
+        double[] sizes = isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] :
+            isObscure ? [6, 8, 12, 16, 20, 24, 32, 48] : [2, 3, 4, 5, 6, 8, 10, 12];
         var widths = sizes.Append(annotation.Size).Distinct().Order();
-        SetOptions(SizeBox, widths, annotation.Size, size => FormattableString.Invariant($"{size} px"));
-        SetOptions(PatternBox, Enum.GetValues<StrokePattern>(), annotation.Pattern, pattern => pattern.ToString());
-        SetOptions(ArrowShapeBox, Enum.GetValues<ArrowheadStyle>(), annotation.Arrowhead, ToolPresets.ArrowShapeLabel);
-        SetOptions(FontBox, Enum.GetValues<AnnotationFont>(), annotation.Font, ToolPresets.FontLabel);
-        SetOptions(FrameShapeBox, Enum.GetValues<FrameShape>(), annotation.Frame, ToolPresets.FrameShapeLabel);
-        SetOptions(NumberShapeBox, Enum.GetValues<NumberShape>(), annotation.Marker, ToolPresets.NumberShapeLabel);
-        SetOptions(ConnectorBox, Enum.GetValues<ConnectorStyle>(), annotation.Connector, ToolPresets.ConnectorLabel);
+        SetOptions(SizeBox, widths, annotation.Size, size => FormattableString.Invariant($"{size} px"),
+            size => annotation.Style with { Size = size, Filter = isObscure && annotation.Filter == ObscureFilter.Cover
+                ? ObscureFilter.Blur : annotation.Filter });
+        if (annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame or AnnotationKind.Arrow)
+            SetOptions(PatternBox, Enum.GetValues<StrokePattern>(), annotation.Pattern, pattern => pattern.ToString(),
+                pattern => annotation.Style with { Pattern = pattern, Arrowhead = ToolPresets.UsesStrokePattern(annotation.Arrowhead)
+                    ? annotation.Arrowhead : ArrowheadStyle.Filled });
+        if (annotation.Kind == AnnotationKind.Arrow)
+            SetOptions(ArrowShapeBox, Enum.GetValues<ArrowheadStyle>(), annotation.Arrowhead, ToolPresets.ArrowShapeLabel,
+                arrow => annotation.Style with { Arrowhead = arrow });
+        if (isText)
+            SetOptions(FontBox, Enum.GetValues<AnnotationFont>(), annotation.Font, ToolPresets.FontLabel,
+                font => annotation.Style with { Font = font });
+        if (annotation.Kind == AnnotationKind.Frame)
+            SetOptions(FrameShapeBox, Enum.GetValues<FrameShape>(), annotation.Frame, ToolPresets.FrameShapeLabel,
+                frame => annotation.Style with { Frame = frame });
+        if (isNumber)
+        {
+            SetOptions(NumberShapeBox, Enum.GetValues<NumberShape>(), annotation.Marker, ToolPresets.NumberShapeLabel,
+                marker => annotation.Style with { Marker = marker });
+            SetOptions(ConnectorBox, Enum.GetValues<ConnectorStyle>(), annotation.Connector, ToolPresets.ConnectorLabel,
+                connector => annotation.Style with { Connector = connector });
+        }
+        if (isObscure)
+            SetOptions(FilterBox, Enum.GetValues<ObscureFilter>(), annotation.Filter, ToolPresets.FilterLabel,
+                filter => annotation.Style with { Filter = filter, Size = Math.Max(16, annotation.Size) });
         var alpha = (byte)(annotation.Argb >> 24);
         byte[] opacities = [64, 76, 102, 115, 153, 179, 204];
-        SetOptions(OpacityBox, opacities.Append(alpha).Distinct().Order(), alpha, ToolPresets.OpacityLabel);
+        if (isHighlight)
+            SetOptions(OpacityBox, opacities.Append(alpha).Distinct().Order(), alpha, ToolPresets.OpacityLabel,
+                opacity => annotation.Style with { Argb = (annotation.Argb & 0x00FFFFFF) | ((uint)opacity << 24) });
         BoldBox.IsChecked = annotation.Bold;
         OutlineBox.IsChecked = annotation.Outline;
         Number = annotation.Number;
@@ -82,7 +108,7 @@ public partial class AnnotationStyleDialog : Window
 
         _ready = true;
         RefreshPreview();
-        Loaded += (_, _) => (annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
+        Loaded += (_, _) => (isObscure ? (Control)FilterBox : annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
     internal bool SaveAsDefault => DefaultBox.IsChecked == true;
@@ -99,7 +125,8 @@ public partial class AnnotationStyleDialog : Window
                     Argb = style.Argb, Size = style.Size,
                     Image = image with { Border = ImageBorderBox.IsChecked == true, Shadow = ImageShadowBox.IsChecked == true }
                 }
-                : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex, _annotation.Text, Number);
+                : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex, _annotation.Text, Number)
+                    with { Transform = _annotation.Transform };
         }
     }
 
@@ -114,7 +141,7 @@ public partial class AnnotationStyleDialog : Window
                 SelectedValue(PatternBox, _annotation.Pattern), SelectedValue(ArrowShapeBox, _annotation.Arrowhead),
                 BoldBox.IsChecked == true, SelectedValue(FontBox, _annotation.Font), OutlineBox.IsChecked == true,
                 SelectedValue(FrameShapeBox, _annotation.Frame), SelectedValue(NumberShapeBox, _annotation.Marker),
-                SelectedValue(ConnectorBox, _annotation.Connector));
+                SelectedValue(ConnectorBox, _annotation.Connector), SelectedValue(FilterBox, _annotation.Filter));
         }
     }
 
@@ -155,6 +182,11 @@ public partial class AnnotationStyleDialog : Window
         }
 
         var style = SelectedStyle;
+        if (_annotation.Kind == AnnotationKind.Obscure)
+        {
+            ColorRow.Visibility = style.Filter == ObscureFilter.Cover ? Visibility.Visible : Visibility.Collapsed;
+            SizeRow.Visibility = style.Filter == ObscureFilter.Cover ? Visibility.Collapsed : Visibility.Visible;
+        }
         var showsPattern = _annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame ||
             (_annotation.Kind == AnnotationKind.Arrow && ToolPresets.UsesStrokePattern(style.Arrowhead));
         PatternRow.Visibility = showsPattern ? Visibility.Visible : Visibility.Collapsed;
@@ -167,11 +199,19 @@ public partial class AnnotationStyleDialog : Window
     private bool TryReadNumber(out int number) =>
         int.TryParse(NumberBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number > 0;
 
-    private static void SetOptions<T>(ComboBox box, IEnumerable<T> options, T selected, Func<T, string> label)
+    private void SetOptions<T>(ComboBox box, IEnumerable<T> options, T selected, Func<T, string> label,
+        Func<T, AnnotationStyle> getStyle)
     {
+        var template = (DataTemplate)FindResource("StyleOption");
         foreach (var option in options)
         {
-            var item = new ComboBoxItem { Content = label(option), Tag = option };
+            var style = getStyle(option);
+            var preview = _annotation.Image is { } image
+                ? new DrawingImage(AnnotationGraphics.Create(_annotation with { Size = style.Size, Image = image with { Border = true } }))
+                : AnnotationPreview.Render(_annotation.Kind, style, Math.Max(1, _annotation.Number));
+            var name = label(option);
+            var item = new ComboBoxItem { Content = new StyleOption(name, preview), ContentTemplate = template, Tag = option };
+            AutomationProperties.SetName(item, name);
             box.Items.Add(item);
             if (EqualityComparer<T>.Default.Equals(option, selected))
                 box.SelectedItem = item;
@@ -180,4 +220,6 @@ public partial class AnnotationStyleDialog : Window
 
     private static T SelectedValue<T>(ComboBox box, T fallback) =>
         box.SelectedItem is ComboBoxItem { Tag: T value } ? value : fallback;
+
+    private sealed record StyleOption(string Name, ImageSource Preview);
 }

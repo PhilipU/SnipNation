@@ -24,7 +24,7 @@ public sealed class CaptureSelectionTests
     }
 
     [Fact]
-    public void DragAcrossMonitorsStaysSelectedUntilAnotherClickOrEnter()
+    public void DragAcrossMonitorsCapturesOnRelease()
     {
         var selection = new CaptureSelection(Desktop, [new PixelRect(-600, 0, 1200, 750)]);
         var start = new PixelPoint(150, 275);
@@ -34,11 +34,6 @@ public sealed class CaptureSelectionTests
         selection.Press(start, 4);
         selection.Move(end);
         Assert.Null(selection.Confirm());
-        Assert.Null(selection.Release(end));
-        selection.Move(new PixelPoint(1000, 1000));
-        Assert.Equal(expected, selection.Confirm());
-
-        selection.Press(end, 4);
         Assert.Equal(expected, selection.Release(end));
     }
 
