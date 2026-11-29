@@ -99,7 +99,7 @@ try {
     Assert-Result ((Invoke-Tool 'list_screenshots').structuredContent.screenshots[0].id -eq $id) 'The capture is missing from the gallery.'
     $framePresets = (Invoke-Tool 'list_presets' @{ kind = 'frame' }).structuredContent.presets
     Assert-Result ($framePresets.Count -eq 12 -and $framePresets[11].preset -eq 12 -and $framePresets[11].editable) 'The frame presets are unavailable.'
-    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 84) 'The preset list should contain twelve presets for each tool.'
+    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 96) 'The preset list should contain twelve presets for each tool.'
 
     $operations = @(
         @{ action = 'crop'; region = @{ x = 10; y = 10; width = 280; height = 170 } }
@@ -110,21 +110,24 @@ try {
         @{ action = 'add'; annotation = @{ kind = 'highlight'; points = @(@{ x = 53; y = 60 }, @{ x = 170; y = 90 }) } }
         @{ action = 'add'; annotation = @{ kind = 'freehand'; points = @(@{ x = 205; y = 95 }, @{ x = 232; y = 107 }, @{ x = 244; y = 86 }) } }
         @{ action = 'add'; annotation = @{ kind = 'text'; text = 'Save the document'; points = @(@{ x = 30; y = 130 }); style = @{ size = 18; outline = $true } } }
+        @{ action = 'add'; annotation = @{ kind = 'obscure'; preset = 9; points = @(@{ x = 140; y = 130 }, @{ x = 220; y = 155 }); style = @{ filter = 'pixelate' }; transform = @{ m11 = 1; m12 = 0; m21 = 0; m22 = 1; x = 10; y = 4 } } }
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $initialRevision; operations = $operations }
     Test-Preview $edited 280 170
     $document = $edited.structuredContent.screenshot
-    Assert-Result ($document.annotations.Count -eq 7 -and $document.nextNumber -eq 2) 'The annotations were not saved.'
+    Assert-Result ($document.annotations.Count -eq 8 -and $document.nextNumber -eq 2) 'The annotations were not saved.'
     Assert-Result ($document.annotations[0].preset -eq 12) 'The twelfth preset was not saved with the annotation.'
     Assert-Result ($document.annotations[0].style.color -eq '#FF4D6CEE') 'The custom color was not applied.'
 
     $changes = @(
         @{ action = 'update'; index = 0; annotation = @{ style = @{ frame = 'ellipse'; size = 6 } } }
+        @{ action = 'update'; index = 7; annotation = @{ style = @{ filter = 'blur' } } }
         @{ action = 'remove'; index = 4 }
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $document.revision; operations = $changes; includePreview = $false }
     $document = $edited.structuredContent.screenshot
-    Assert-Result ($document.annotations.Count -eq 6 -and $document.annotations[0].style.frame -eq 'ellipse') 'An update or removal failed.'
+    Assert-Result ($document.annotations.Count -eq 7 -and $document.annotations[0].style.frame -eq 'ellipse') 'An update or removal failed.'
+    Assert-Result ($document.annotations[-1].style.filter -eq 'blur' -and $document.annotations[-1].transform.x -eq 10) 'Editing the filter lost the region or its transform.'
     $reset = @(@{ action = 'reset' })
     $preview = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $document.revision; operations = $reset; save = $false }
     Test-Preview $preview 320 200
@@ -134,7 +137,7 @@ try {
     $reopened = Invoke-Tool 'get_screenshot' @{ id = $id; original = $true }
     Test-Preview $reopened 320 200
     Assert-Result ($reopened.structuredContent.screenshot.revision -eq $document.revision -and
-        $reopened.structuredContent.screenshot.annotations.Count -eq 6) 'A preview or failed edit changed the screenshot.'
+        $reopened.structuredContent.screenshot.annotations.Count -eq 7) 'A preview or failed edit changed the screenshot.'
     Assert-Result ((Get-FileHash -LiteralPath $originalPath).Hash -eq $originalHash) 'The original screenshot changed.'
 
     $null = Invoke-Tool 'copy_screenshot' @{ id = $id }

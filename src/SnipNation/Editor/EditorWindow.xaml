@@ -48,6 +48,8 @@
                                Foreground="{StaticResource MutedInkBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button Content="{editor:SvgIcon zoom-out}" ToolTip="Zoom out" Click="ZoomOutClicked" />
+                        <TextBlock x:Name="ZoomText" Text="100%" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
                         <Button Content="{editor:SvgIcon fit}" ToolTip="Fit image to window" Click="FitClicked" />
                         <Button Content="{editor:SvgIcon zoom-in}" ToolTip="Zoom in" Click="ZoomInClicked" />
                     </StackPanel>
@@ -75,16 +77,36 @@
                                      Content="{editor:SvgIcon frame}" ToolTip="Frame" />
                         <RadioButton x:Name="NumberTool" GroupName="Tool" Tag="Number" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon number}" ToolTip="Numbering" />
-                        <Button x:Name="PasteButton" Content="{editor:SvgIcon paste}" ToolTip="Paste (Ctrl+V)" Click="PasteClicked" />
+                        <RadioButton x:Name="ObscureTool" GroupName="Tool" Tag="Obscure" Checked="ToolChecked" Click="ToolClicked"
+                                     Content="{editor:SvgIcon obscure}" ToolTip="Obscure" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
 
             <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                           Background="{StaticResource PaneBrush}" ScrollChanged="ViewportChanged">
-                <Border Padding="16">
-                    <Decorator x:Name="CanvasHost" />
+                <Border Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
+                        MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
+                    <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Decorator x:Name="CanvasHost" />
+                        <Canvas>
+                            <TextBox x:Name="InlineText" Visibility="Collapsed" MinWidth="96" Padding="0" BorderThickness="0"
+                                     Background="Transparent" Foreground="Transparent" CaretBrush="{StaticResource AccentBrush}"
+                                     SelectionTextBrush="Transparent"
+                                     AcceptsReturn="True" SelectionOpacity="0.3" TextWrapping="NoWrap"
+                                     AutomationProperties.Name="Annotation text"
+                                     TextChanged="InlineTextChanged" LostKeyboardFocus="InlineTextLostFocus">
+                                <TextBox.Template>
+                                    <ControlTemplate TargetType="TextBox">
+                                        <Border Background="Transparent">
+                                            <ScrollViewer x:Name="PART_ContentHost" Padding="0"
+                                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </TextBox.Template>
+                            </TextBox>
+                        </Canvas>
+                    </Grid>
                 </Border>
             </ScrollViewer>
         </DockPanel>

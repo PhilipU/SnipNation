@@ -9,10 +9,6 @@ namespace SnipNation.Editor;
 
 public partial class EditorWindow
 {
-    private ImageHandle? _imageHandle;
-
-    private Annotation? SelectedImage => _selected >= 0 && Annotations[_selected] is { Image: not null } image ? image : null;
-
     internal void InsertImage(BitmapSource source)
     {
         using var png = new MemoryStream();
@@ -25,17 +21,17 @@ public partial class EditorWindow
             Image: image));
     }
 
-    private Cursor ImageCursor(Point point)
+    private Cursor SelectionCursor(Point point)
     {
-        if (SelectedImage is not { } image)
+        if (SelectedAnnotation is not { } annotation)
             return Cursors.Arrow;
 
-        return ImageTransform.HitHandle(image, point, _scale.ScaleX) switch
+        return ElementTransform.HitHandle(annotation, point, _scale.ScaleX) switch
         {
-            ImageHandle.Rotate => Cursors.Hand,
-            ImageHandle.TopLeft or ImageHandle.BottomRight => Cursors.SizeNWSE,
-            ImageHandle.TopRight or ImageHandle.BottomLeft => Cursors.SizeNESW,
-            _ => AnnotationGraphics.HitTest(image, point, 0) ? Cursors.SizeAll : Cursors.Arrow
+            ElementHandle.Rotate => Cursors.Hand,
+            ElementHandle.TopLeft or ElementHandle.BottomRight => Cursors.SizeNWSE,
+            ElementHandle.TopRight or ElementHandle.BottomLeft => Cursors.SizeNESW,
+            _ => AnnotationGraphics.HitTest(annotation, point, 5 / _scale.ScaleX) ? Cursors.SizeAll : Cursors.Arrow
         };
     }
 }

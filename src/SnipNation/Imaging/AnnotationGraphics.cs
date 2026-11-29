@@ -13,6 +13,23 @@ internal static partial class AnnotationGraphics
 
     internal static DrawingGroup Create(Annotation annotation)
     {
+        var drawing = CreateLocal(annotation);
+        if (annotation.Transform is not null)
+            drawing.Transform = new MatrixTransform(Placement(annotation));
+        return drawing;
+    }
+
+    internal static Matrix Placement(Annotation annotation) => annotation.Transform is { } matrix
+        ? new Matrix(matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.X, matrix.Y)
+        : Matrix.Identity;
+
+    internal static Annotation WithPlacement(Annotation annotation, Matrix matrix) => annotation with
+    {
+        Transform = new AnnotationTransform(matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.OffsetX, matrix.OffsetY)
+    };
+
+    internal static DrawingGroup CreateLocal(Annotation annotation)
+    {
         var group = new DrawingGroup();
         using var context = group.Open();
         if (annotation.Image is { } image)
@@ -45,6 +62,10 @@ internal static partial class AnnotationGraphics
             case AnnotationKind.Highlight:
                 context.DrawRectangle(brush, null, new Rect(start, ToPoint(points[1])));
                 break;
+            case AnnotationKind.Obscure:
+                context.DrawRectangle(new SolidColorBrush(ToColor(annotation.Argb | 0xFF000000)), null,
+                    new Rect(start, ToPoint(points[1])));
+                break;
             case AnnotationKind.Text:
                 DrawText(context, annotation, brush, start);
                 break;
@@ -60,6 +81,14 @@ internal static partial class AnnotationGraphics
 
     internal static bool HitTest(Annotation annotation, Point point, double tolerance)
     {
+        if (annotation.Transform is not null)
+        {
+            var inversePlacement = Placement(annotation);
+            inversePlacement.Invert();
+            point = inversePlacement.Transform(point);
+            tolerance *= Math.Max(inversePlacement.Transform(new Vector(1, 0)).Length,
+                inversePlacement.Transform(new Vector(0, 1)).Length);
+        }
         if (annotation.Image is not null)
         {
             var imageBounds = ImageBounds(annotation);
@@ -69,7 +98,7 @@ internal static partial class AnnotationGraphics
             return imageBounds.Contains(inverse.Transform(point));
         }
 
-        var drawing = Create(annotation);
+        var drawing = CreateLocal(annotation);
         var bounds = drawing.Bounds;
         if (bounds.IsEmpty)
             return false;
@@ -111,15 +140,16 @@ internal static partial class AnnotationGraphics
         LineJoin = PenLineJoin.Round
     };
 
+    internal static FontFamily TextFont(AnnotationFont font) => font switch
+    {
+        AnnotationFont.Serif => Serif,
+        AnnotationFont.Monospace => Monospace,
+        _ => Brand.FontFamily
+    };
+
     private static void DrawText(DrawingContext context, Annotation annotation, SolidColorBrush brush, Point start)
     {
-        var family = annotation.Font switch
-        {
-            AnnotationFont.Serif => Serif,
-            AnnotationFont.Monospace => Monospace,
-            _ => Brand.FontFamily
-        };
-        var typeface = new Typeface(family, FontStyles.Normal,
+        var typeface = new Typeface(TextFont(annotation.Font), FontStyles.Normal,
             annotation.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
         var text = new FormattedText(annotation.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             typeface, annotation.Size, brush, 1);

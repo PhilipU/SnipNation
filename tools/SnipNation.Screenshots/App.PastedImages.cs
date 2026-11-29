@@ -31,7 +31,7 @@ public partial class ScreenshotApp
             Images.SavePng(excerpt, png);
             png.Position = 0;
             Clipboard.SetDataObject(new DataObject("PNG", png), copy: true);
-            Click(editor, "PasteButton");
+            editor.Paste();
         }
         else
             editor.InsertImage(excerpt);
@@ -42,6 +42,8 @@ public partial class ScreenshotApp
 
         var surface = (FrameworkElement)((Decorator)editor.FindName("CanvasHost")).Child;
         var style = (MenuItem)surface.ContextMenu.Items[0];
+        if (surface.ContextMenu.Items[1] is not MenuItem { Header: "Copy", Icon: not null } || style.Icon is null)
+            throw new InvalidOperationException("The editor context menu is missing its icons or the Copy command.");
         var showSettings = editor.Dispatcher.InvokeAsync(() =>
         {
             var dialog = Current.Windows.OfType<AnnotationStyleDialog>().Single();
@@ -98,7 +100,7 @@ public partial class ScreenshotApp
     private static void VerifyImageTransforms(Annotation annotation)
     {
         var center = new Point(annotation.Points[0].X, annotation.Points[0].Y);
-        var rotated = ImageTransform.Drag(annotation, ImageHandle.Rotate, center - new Vector(0, 30),
+        var rotated = ElementTransform.Drag(annotation, ElementHandle.Rotate, center - new Vector(0, 30),
             center + new Vector(30, 0), keepAspect: false);
         if (Math.Abs(rotated.Image!.Rotation - 90) > 0.01)
             throw new InvalidOperationException("Dragging the rotation handle did not turn the pasted image.");
@@ -108,14 +110,14 @@ public partial class ScreenshotApp
         var fixedCorner = rotation.Transform(bounds.TopLeft);
         var grip = rotation.Transform(bounds.BottomRight);
         var pointer = grip + rotation.Transform(new Vector(26, -12));
-        var resized = ImageTransform.Drag(rotated, ImageHandle.BottomRight, grip, pointer, keepAspect: false);
+        var resized = ElementTransform.Drag(rotated, ElementHandle.BottomRight, grip, pointer, keepAspect: false);
         var newFixedCorner = AnnotationGraphics.ImageRotation(resized).Transform(AnnotationGraphics.ImageBounds(resized).TopLeft);
-        if (ImageTransform.HitHandle(rotated, grip, 1) != ImageHandle.BottomRight ||
+        if (ElementTransform.HitHandle(rotated, grip, 1) != ElementHandle.BottomRight ||
             Math.Abs(resized.Image!.Width - bounds.Width - 26) > 0.01 ||
             Math.Abs(resized.Image.Height - bounds.Height + 12) > 0.01 || (newFixedCorner - fixedCorner).Length > 0.01)
             throw new InvalidOperationException("The resize handle did not preserve the opposite corner of the rotated image.");
 
-        var proportional = ImageTransform.Drag(rotated, ImageHandle.BottomRight, grip, pointer, keepAspect: true).Image!;
+        var proportional = ElementTransform.Drag(rotated, ElementHandle.BottomRight, grip, pointer, keepAspect: true).Image!;
         if (Math.Abs(proportional.Width / proportional.Height - bounds.Width / bounds.Height) > 0.01)
             throw new InvalidOperationException("Proportional resizing changed the image's aspect ratio.");
 

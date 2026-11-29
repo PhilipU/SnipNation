@@ -246,9 +246,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="9,5">
-                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        <StackPanel Orientation="Horizontal">
+                            <ContentPresenter x:Name="MenuIcon" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="MenuIcon" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource HoverBrush}" />
                         </Trigger>

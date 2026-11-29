@@ -25,7 +25,8 @@ internal sealed record StylePatch(
     bool? Outline = null,
     FrameShape? Frame = null,
     NumberShape? Marker = null,
-    ConnectorStyle? Connector = null)
+    ConnectorStyle? Connector = null,
+    [property: Description("For an obscure region: cover, blur, or pixelate.")] ObscureFilter? Filter = null)
 {
     internal AnnotationStyle Apply(AnnotationStyle style)
     {
@@ -43,7 +44,8 @@ internal sealed record StylePatch(
             Outline = Outline ?? style.Outline,
             Frame = Frame ?? style.Frame,
             Marker = Marker ?? style.Marker,
-            Connector = Connector ?? style.Connector
+            Connector = Connector ?? style.Connector,
+            Filter = Filter ?? style.Filter
         };
     }
 
@@ -59,18 +61,20 @@ internal sealed record StylePatch(
     internal static object Describe(AnnotationStyle style) => new
     {
         Color = $"#{style.Argb:X8}", style.Size, style.Pattern, style.Arrowhead, style.Bold,
-        style.Font, style.Outline, style.Frame, style.Marker, style.Connector
+        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter
     };
 }
 
 internal sealed record AnnotationPatch(
     [property: Description("Required for add. Keep the existing kind for update.")] AnnotationKind? Kind = null,
-    [property: Description("Image pixels. Use two points for arrows, lines, highlights and frames, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
+    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, and obscure regions, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
     ImagePoint[]? Points = null,
     [property: Description("Preset number from 1 to 12. Defaults to 1 for an added annotation.")] int? Preset = null,
     StylePatch? Style = null,
     string? Text = null,
-    [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null);
+    [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null,
+    [property: Description("Optional affine transform. x' = m11*x + m21*y + x offset; y' = m12*x + m22*y + y offset.")]
+    AnnotationTransform? Transform = null);
 
 internal sealed record ScreenshotEdit(
     EditAction Action,
@@ -158,11 +162,13 @@ internal static class ScreenshotEdits
         if (kind == AnnotationKind.Text && string.IsNullOrWhiteSpace(text))
             throw new McpException("Provide text for the text annotation.");
 
-        var result = style.CreateAnnotation(kind, points, preset, text, number);
-        if (previous?.Image is { } image)
-            result = result with { Image = image };
+        var result = style.CreateAnnotation(kind, points, preset, text, number) with
+        {
+            Image = previous?.Image,
+            Transform = patch.Transform ?? previous?.Transform
+        };
         if (!CaptureStore.IsValidAnnotation(result))
-            throw new McpException("Check the annotation point count, style, and step number for the chosen kind.");
+            throw new McpException("Check the annotation points, style, step number, and transform for the chosen kind.");
         return result;
     }
 }

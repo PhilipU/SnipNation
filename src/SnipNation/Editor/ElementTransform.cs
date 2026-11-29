@@ -1,0 +1,149 @@
+using System.Windows;
+using System.Windows.Media;
+using SnipNation.Branding;
+using SnipNation.Core;
+using SnipNation.Imaging;
+
+namespace SnipNation.Editor;
+
+internal enum ElementHandle
+{
+    TopLeft,
+    TopRight,
+    BottomRight,
+    BottomLeft,
+    Rotate
+}
+
+internal static class ElementTransform
+{
+    internal static void DrawHandles(DrawingContext context, Annotation annotation, double zoom)
+    {
+        var (bounds, placement) = Frame(annotation);
+        if (bounds.IsEmpty)
+            return;
+
+        var accent = Brand.BrushFor("AccentBrush");
+        var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
+        var line = new Pen(accent, 1.5 / zoom);
+        var radius = 5.5 / zoom;
+        var corners = Corners(bounds);
+        placement.Transform(corners);
+        var middle = corners[0] + (corners[1] - corners[0]) / 2;
+        var rotate = RotationHandle(corners, zoom);
+        var frame = new StreamGeometry();
+        using (var geometry = frame.Open())
+        {
+            geometry.BeginFigure(corners[0], isFilled: false, isClosed: true);
+            geometry.PolyLineTo(corners[1..], isStroked: true, isSmoothJoin: false);
+        }
+        context.DrawGeometry(null, new Pen(outline.Brush, 3 / zoom), frame);
+        context.DrawGeometry(null, line, frame);
+        context.DrawLine(line, middle, rotate);
+        foreach (var corner in corners)
+            DrawGrip(context, corner, radius, accent, outline);
+        context.DrawEllipse(accent, outline, rotate, radius, radius);
+    }
+
+    internal static void DrawGrip(DrawingContext context, Point center, double radius, Brush fill, Pen outline) =>
+        context.DrawRectangle(fill, outline, new Rect(center.X - radius, center.Y - radius, 2 * radius, 2 * radius));
+
+    internal static ElementHandle? HitHandle(Annotation annotation, Point cursor, double zoom)
+    {
+        var (bounds, placement) = Frame(annotation);
+        if (bounds.IsEmpty)
+            return null;
+
+        var corners = Corners(bounds);
+        placement.Transform(corners);
+        var tolerance = 8 / zoom;
+        if ((cursor - RotationHandle(corners, zoom)).Length <= tolerance)
+            return ElementHandle.Rotate;
+
+        ElementHandle? nearest = null;
+        for (var index = 0; index < corners.Length; index++)
+        {
+            var distance = (cursor - corners[index]).Length;
+            if (distance <= tolerance)
+            {
+                nearest = (ElementHandle)index;
+                tolerance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    internal static Annotation Drag(Annotation annotation, ElementHandle handle, Point start, Point cursor, bool keepAspect)
+    {
+        var (bounds, placement) = Frame(annotation);
+        if (bounds.IsEmpty)
+            return annotation;
+
+        var image = annotation.Transform is null ? annotation.Image : null;
+        if (handle == ElementHandle.Rotate)
+        {
+            var origin = placement.Transform(bounds.TopLeft + new Vector(bounds.Width / 2, bounds.Height / 2));
+            var first = Math.Atan2(start.Y - origin.Y, start.X - origin.X);
+            var next = Math.Atan2(cursor.Y - origin.Y, cursor.X - origin.X);
+            var angle = (next - first) * 180 / Math.PI;
+            if (image is not null)
+                return annotation with { Image = image with { Rotation = Math.IEEERemainder(image.Rotation + angle, 360) } };
+
+            placement.RotateAt(angle, origin.X, origin.Y);
+            return AnnotationGraphics.WithPlacement(annotation, placement);
+        }
+
+        // Resize in the element's axes while keeping the opposite corner fixed.
+        var inverse = placement;
+        inverse.Invert();
+        var corners = Corners(bounds);
+        var fixedCorner = corners[((int)handle + 2) % 4];
+        var diagonal = corners[(int)handle] - fixedCorner;
+        var extent = diagonal + (inverse.Transform(cursor) - inverse.Transform(start));
+        var minimumX = Math.Min(bounds.Width, inverse.Transform(new Vector(1, 0)).Length);
+        var minimumY = Math.Min(bounds.Height, inverse.Transform(new Vector(0, 1)).Length);
+        if (keepAspect)
+            extent = diagonal * Math.Max(Math.Max(minimumX / bounds.Width, minimumY / bounds.Height),
+                Vector.Multiply(diagonal, extent) / diagonal.LengthSquared);
+
+        var signX = Math.Sign(diagonal.X);
+        var signY = Math.Sign(diagonal.Y);
+        var width = Math.Max(minimumX, extent.X * signX);
+        var height = Math.Max(minimumY, extent.Y * signY);
+        if (image is not null)
+        {
+            var center = placement.Transform(fixedCorner + new Vector(width * signX / 2, height * signY / 2));
+            return annotation with { Points = [new(center.X, center.Y)], Image = image with { Width = width, Height = height } };
+        }
+
+        placement.ScaleAtPrepend(width / bounds.Width, height / bounds.Height, fixedCorner.X, fixedCorner.Y);
+        var resized = AnnotationGraphics.WithPlacement(annotation, placement);
+        return CaptureStore.IsValidAnnotation(resized) ? resized : annotation;
+    }
+
+    private static (Rect Bounds, Matrix Placement) Frame(Annotation annotation)
+    {
+        var placement = AnnotationGraphics.Placement(annotation);
+        if (annotation.Image is not null)
+        {
+            var rotation = AnnotationGraphics.ImageRotation(annotation);
+            rotation.Append(placement);
+            return (AnnotationGraphics.ImageBounds(annotation), rotation);
+        }
+
+        var bounds = AnnotationGraphics.CreateLocal(annotation).Bounds;
+        if (!bounds.IsEmpty)
+            bounds.Inflate(Math.Max(0, (1 - bounds.Width) / 2), Math.Max(0, (1 - bounds.Height) / 2));
+        return (bounds, placement);
+    }
+
+    private static Point[] Corners(Rect bounds) => [bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft];
+
+    private static Point RotationHandle(Point[] corners, double zoom)
+    {
+        var edge = corners[1] - corners[0];
+        var outward = new Vector(edge.Y, -edge.X);
+        outward.Normalize();
+        return corners[0] + edge / 2 + outward * (17 / zoom);
+    }
+}

@@ -11,7 +11,8 @@ public enum AnnotationKind
     Text,
     Frame,
     Number,
-    Image
+    Image,
+    Obscure
 }
 
 public readonly record struct ImagePoint(double X, double Y);
@@ -69,18 +70,33 @@ public enum ConnectorStyle
     Dotted
 }
 
+public enum ObscureFilter
+{
+    Cover,
+    Blur,
+    Pixelate
+}
+
+public readonly record struct AnnotationTransform(double M11, double M12, double M21, double M22, double X, double Y)
+{
+    internal bool IsValid => double.IsFinite(M11) && double.IsFinite(M12) && double.IsFinite(M21) &&
+        double.IsFinite(M22) && double.IsFinite(X) && double.IsFinite(Y) && M11 * M22 - M12 * M21 is >= 1e-12 and <= 1e12;
+}
+
 public sealed record AnnotationStyle(uint Argb, double Size, StrokePattern Pattern = StrokePattern.Solid,
     ArrowheadStyle Arrowhead = ArrowheadStyle.Filled, bool Bold = false,
     AnnotationFont Font = AnnotationFont.SansSerif, bool Outline = false, FrameShape Frame = FrameShape.Rectangle,
-    NumberShape Marker = NumberShape.Circle, ConnectorStyle Connector = ConnectorStyle.Straight)
+    NumberShape Marker = NumberShape.Circle, ConnectorStyle Connector = ConnectorStyle.Straight,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover)
 {
     internal bool IsValid => double.IsFinite(Size) && Size > 0 && Enum.IsDefined(Pattern) &&
         Enum.IsDefined(Arrowhead) && Enum.IsDefined(Font) && Enum.IsDefined(Frame) &&
-        Enum.IsDefined(Marker) && Enum.IsDefined(Connector);
+        Enum.IsDefined(Marker) && Enum.IsDefined(Connector) && Enum.IsDefined(Filter);
 
     public Annotation CreateAnnotation(AnnotationKind kind, ImagePoint[] points, int? presetIndex = null, string text = "",
         int number = 0) =>
-        new(kind, points, Argb, Size, text, Pattern, Arrowhead, Bold, presetIndex, Font, Outline, Frame, Marker, Connector, number);
+        new(kind, points, Argb, Size, text, Pattern, Arrowhead, Bold, presetIndex, Font, Outline, Frame, Marker, Connector,
+            number, Filter: Filter);
 }
 
 public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint Argb, double Size, string Text = "",
@@ -88,14 +104,15 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     int? PresetIndex = null, AnnotationFont Font = AnnotationFont.SansSerif, bool Outline = false,
     FrameShape Frame = FrameShape.Rectangle, NumberShape Marker = NumberShape.Circle,
     ConnectorStyle Connector = ConnectorStyle.Straight, int Number = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PastedImage? Image = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PastedImage? Image = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AnnotationTransform? Transform = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover)
 {
-    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector);
+    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter);
 
-    public Annotation Offset(double x, double y) => this with
-    {
-        Points = Points.Select(point => new ImagePoint(point.X + x, point.Y + y)).ToArray()
-    };
+    public Annotation Offset(double x, double y) => Transform is { } matrix
+        ? this with { Transform = matrix with { X = matrix.X + x, Y = matrix.Y + y } }
+        : this with { Points = Points.Select(point => new ImagePoint(point.X + x, point.Y + y)).ToArray() };
 }
 
 public sealed record PastedImage(byte[] Png, double Width, double Height, double Rotation = 0,

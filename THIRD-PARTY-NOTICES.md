@@ -32,6 +32,10 @@ DEALINGS IN THE SOFTWARE.
 
 [Velopack source code and license](https://github.com/velopack/velopack)
 
+## Octicons
+
+The GitHub repository button uses the GitHub mark from Octicons under the MIT License. [Source](https://github.com/primer/octicons/blob/35b70b19ae02abf88ae6d91af1e523ac44b9d9eb/icons/mark-github-16.svg), [License](src/SnipNation/Licenses/Octicons/LICENSE.txt)
+
 ## MCP SDK
 
 SnipNation uses ModelContextProtocol.Core 2.4.0. The upstream Apache 2.0 and MIT licensing terms are included under **licenses/ModelContextProtocol**. [MCP SDK source](https://github.com/modelcontextprotocol/csharp-sdk/tree/v2.4.0), [License](src/SnipNation/Licenses/ModelContextProtocol/LICENSE.txt)

@@ -32,7 +32,8 @@ public sealed class CaptureStore(string root)
             new JsonStringEnumConverter<AnnotationFont>(),
             new JsonStringEnumConverter<FrameShape>(),
             new JsonStringEnumConverter<NumberShape>(),
-            new JsonStringEnumConverter<ConnectorStyle>()
+            new JsonStringEnumConverter<ConnectorStyle>(),
+            new JsonStringEnumConverter<ObscureFilter>()
         }
     };
 
@@ -157,12 +158,13 @@ public sealed class CaptureStore(string root)
         if (annotation is null || annotation.Points is null || annotation.Text is null ||
             !annotation.Style.IsValid || annotation.PresetIndex is < 0 or >= AnnotationPresetStore.SlotCount ||
             (annotation.Image is not null && annotation.Kind != AnnotationKind.Image) ||
+            annotation.Transform is { IsValid: false } ||
             annotation.Points.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)))
             return false;
 
         return annotation.Kind switch
         {
-            AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Highlight or AnnotationKind.Frame =>
+            AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Highlight or AnnotationKind.Frame or AnnotationKind.Obscure =>
                 annotation.Points.Length == 2,
             AnnotationKind.Freehand => annotation.Points.Length >= 2,
             AnnotationKind.Text => annotation.Points.Length == 1,

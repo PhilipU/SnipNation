@@ -10,11 +10,13 @@ namespace SnipNation.Windows;
 public partial class SettingsWindow : Window
 {
     private readonly string _defaultFolder;
+    private readonly Func<string>? _registerPrint;
     private bool _saving;
 
-    internal SettingsWindow(string screenshotFolder, string defaultFolder, UpdateChannel channel)
+    internal SettingsWindow(string screenshotFolder, string defaultFolder, UpdateChannel channel, Func<string>? registerPrint = null)
     {
         _defaultFolder = defaultFolder;
+        _registerPrint = registerPrint;
         ScreenshotFolder = screenshotFolder;
         InitializeComponent();
         FolderBox.Text = screenshotFolder;
@@ -50,6 +52,8 @@ public partial class SettingsWindow : Window
     }
 
     private void UseDefaultClicked(object sender, RoutedEventArgs e) => FolderBox.Text = _defaultFolder;
+
+    private void RegisterPrintClicked(object sender, RoutedEventArgs e) => SetStatus(_registerPrint?.Invoke());
 
     private async void SaveClicked(object sender, RoutedEventArgs e)
     {

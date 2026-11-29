@@ -30,9 +30,7 @@ public partial class EditorWindow
         }
     }
 
-    private void PasteClicked(object sender, RoutedEventArgs e) => Paste();
-
-    private void Paste()
+    internal void Paste()
     {
         if (IsCropping || _anchor is not null)
             return;

@@ -41,6 +41,23 @@ public sealed class CaptureStoreTests : IDisposable
     }
 
     [Fact]
+    public void ATransformedObscureRegionRoundTripsAndStaysAlignedAfterCropping()
+    {
+        var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));
+        var transform = new AnnotationTransform(0, 2, -1, 0, 95, 12);
+        var region = new Annotation(AnnotationKind.Obscure, [new(5, 10), new(25, 44)], 0xFF000000, 12,
+            Transform: transform, Filter: ObscureFilter.Pixelate);
+
+        CaptureStore.SaveEdits(capture, new CaptureEdits([region]).CropTo(new PixelRect(8, 6, 90, 80)));
+
+        var restored = Assert.Single(CaptureStore.LoadEdits(capture).Annotations);
+        Assert.Equal(region.Points, restored.Points);
+        Assert.Equal(region.Filter, restored.Filter);
+        Assert.Equal(transform with { X = 87, Y = 6 }, restored.Transform);
+        Assert.False(CaptureStore.IsValidAnnotation(region with { Transform = default(AnnotationTransform) }));
+    }
+
+    [Fact]
     public void ConnectedNumbersKeepTheirTargetAndSequenceAfterCropping()
     {
         var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));

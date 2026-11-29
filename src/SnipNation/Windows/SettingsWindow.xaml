@@ -20,6 +20,8 @@
                    Foreground="{StaticResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
             <ComboBox x:Name="ChannelBox" Width="148" MinHeight="34" HorizontalAlignment="Left"
                       AutomationProperties.Name="Update channel" />
+            <Button x:Name="RegisterPrintButton" Content="Register Print Screen again" HorizontalAlignment="Left"
+                    Margin="0,12,0,0" Click="RegisterPrintClicked" />
             <TextBlock x:Name="StatusText" Visibility="Collapsed" Margin="0,8,0,0" TextWrapping="Wrap"
                        Foreground="{StaticResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />
             <DockPanel Margin="0,16,0,0">

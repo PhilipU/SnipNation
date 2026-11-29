@@ -100,9 +100,12 @@ public partial class ScreenshotApp : Application
         VerifyJpeg(text);
 
         var gallery = new GalleryWindow();
-        foreach (var capture in store.Recent(GalleryWindow.HistoryLimit))
+        var recent = store.Recent(GalleryWindow.HistoryLimit);
+        foreach (var capture in recent)
             gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
+        gallery.SetUpdateState(UpdateState.UpToDate);
         gallery.Present(activate: false, previousForeground: 0);
+        VerifyGallery(gallery, recent);
         SaveView(gallery, output, "gallery.png");
         if (desktop)
         {
@@ -121,15 +124,18 @@ public partial class ScreenshotApp : Application
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
         SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
-            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number)));
+            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
         SaveCaptureOverlay(firstPage, output);
         var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+        await SaveEditorTools(firstPage, store, presets, output, ci);
+        await SaveStyleOptions(drawing, presets, output);
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
         if (ci)
         {
             await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
+            await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
         }
@@ -317,6 +323,8 @@ public partial class ScreenshotApp : Application
             if (!panel.IsVisible || buttons.Children.Count != AnnotationPresetStore.SlotCount ||
                 buttons.Children.Cast<Button>().Any(button => button.Content is not Image { Source: not null }))
                 throw new InvalidOperationException($"The {kind} tool did not show twelve preset previews.");
+            var firstIcon = (tool.Content as Image)?.Source
+                ?? throw new InvalidOperationException($"The active {kind} tool did not show its preset icon.");
 
             for (var position = 0; position < colors.Length; position++)
             {
@@ -335,6 +343,7 @@ public partial class ScreenshotApp : Application
                 AnnotationKind.Text => "presets-text.png",
                 AnnotationKind.Frame => "presets-frame.png",
                 AnnotationKind.Number => "presets-number.png",
+                AnnotationKind.Obscure => "presets-obscure.png",
                 _ => null
             };
             if (file is not null)
@@ -343,6 +352,11 @@ public partial class ScreenshotApp : Application
             ((Button)buttons.Children[buttons.Children.Count - 1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if (panel.IsVisible)
                 throw new InvalidOperationException($"The {kind} preset picker stayed open after selection.");
+            if (tool.Content is not Image { Source: not null } active || ReferenceEquals(firstIcon, active.Source))
+                throw new InvalidOperationException($"Changing the {kind} preset did not update its toolbar icon.");
+            ((RadioButton)editor.FindName("SelectTool")).IsChecked = true;
+            if (tool.Content is not Geometry)
+                throw new InvalidOperationException($"The inactive {kind} tool did not restore its default icon.");
 
             if (kind is AnnotationKind.Frame or AnnotationKind.Number)
             {

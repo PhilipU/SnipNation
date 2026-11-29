@@ -117,6 +117,13 @@ internal sealed class ToolPresets(string directory)
             new(Purple, 26, Marker: NumberShape.Pill, Connector: ConnectorStyle.Dotted),
             new(Cyan, 30, Marker: NumberShape.Pill, Connector: ConnectorStyle.Arrow),
             new(Pink, 28, Connector: ConnectorStyle.Elbow)
+        ],
+        [AnnotationKind.Obscure] =
+        [
+            new(Black, 8, Filter: ObscureFilter.Blur), new(Black, 12, Filter: ObscureFilter.Blur),
+            new(Black, 20, Filter: ObscureFilter.Blur), new(Black, 32, Filter: ObscureFilter.Blur),
+            new(Black, 8, Filter: ObscureFilter.Pixelate), new(Black, 12, Filter: ObscureFilter.Pixelate),
+            new(Black, 20, Filter: ObscureFilter.Pixelate), new(Black, 32, Filter: ObscureFilter.Pixelate)
         ]
     };
     private readonly AnnotationPresetStore _store = new(directory);
@@ -193,6 +200,13 @@ internal sealed class ToolPresets(string directory)
 
     internal static string OpacityLabel(byte alpha) => FormattableString.Invariant($"{Math.Round(alpha * 100.0 / 255)}%");
 
+    internal static string FilterLabel(ObscureFilter filter) => filter switch
+    {
+        ObscureFilter.Blur => "Blur",
+        ObscureFilter.Pixelate => "Pixelate",
+        _ => "Solid cover"
+    };
+
     internal static string Describe(AnnotationKind kind, int index, AnnotationStyle style)
     {
         var color = Palette.FirstOrDefault(option => option.Argb == (style.Argb | 0xFF000000))?.Name ?? "Custom color";
@@ -207,9 +221,12 @@ internal sealed class ToolPresets(string directory)
                 (style.Outline ? ", Outlined" : ""),
             AnnotationKind.Frame => $"{FrameShapeLabel(style.Frame)}, {size}, {style.Pattern}",
             AnnotationKind.Number => $"{NumberShapeLabel(style.Marker)}, {size}, {ConnectorLabel(style.Connector)}",
+            AnnotationKind.Obscure => FilterLabel(style.Filter),
             _ => $"{size}, {style.Pattern}"
         };
-        return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {color}, {details}";
+        var description = kind == AnnotationKind.Obscure && style.Filter != ObscureFilter.Cover
+            ? $"{details}, {size}" : $"{color}, {details}";
+        return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {description}";
     }
 
     private static AnnotationStyle Highlight(uint color) => new((color & 0x00FFFFFF) | 0x73000000, 4);

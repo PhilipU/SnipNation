@@ -48,6 +48,8 @@ public partial class App : Application
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
         _gallery = new GalleryWindow();
         _gallery.CaptureRequested += StartCapture;
+        _gallery.SettingsRequested += ShowSettings;
+        _gallery.UpdateCheckRequested += CheckForUpdates;
         _gallery.EditRequested += capture => _ = EditAsync(capture);
         _gallery.CopyRequested += capture => _ = CopyAsync(capture);
 
@@ -56,10 +58,11 @@ public partial class App : Application
         CreateTray();
         RegisterPreferredShortcut();
         _ = LoadHistoryAsync();
+        _gallery.SetUpdateState(_updates.IsInstalled ? UpdateState.Checking : UpdateState.Unavailable);
         if (_updates.IsInstalled)
         {
             var token = _stopping.Token;
-            _ = Task.Run(() => _updates.RunAsync(UpdateReady, token), token);
+            _ = Task.Run(() => _updates.RunAsync(UpdateStatusChanged, token), token);
         }
     }
 
@@ -145,7 +148,8 @@ public partial class App : Application
             return;
 
         SelectCaptureFolder(UserSettings.CaptureFolder);
-        var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel);
+        var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel, RegisterPrintScreen);
+        var returnToGallery = _gallery.IsVisible;
         _gallery.Hide();
         _settingsOpen = true;
         try
@@ -167,19 +171,38 @@ public partial class App : Application
             {
                 ClearReadyUpdate();
                 _updates.SelectChannel(channel);
+                if (_updates.IsInstalled)
+                    _gallery.SetUpdateState(UpdateState.Checking);
             }
         }
         finally
         {
             _settingsOpen = false;
+            if (returnToGallery && !_exiting)
+                _gallery.Present(activate: true, _gallery.PreviousForeground);
         }
     }
 
-    private void UpdateReady(UpdateChannel channel, VelopackAsset package)
+    private void CheckForUpdates()
+    {
+        if (!_updates.IsInstalled || _exiting)
+            return;
+
+        _gallery.SetUpdateState(UpdateState.Checking);
+        _updates.RequestCheck();
+    }
+
+    private void UpdateStatusChanged(UpdateChannel channel, UpdateState state, VelopackAsset? package)
     {
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (_stopping.IsCancellationRequested || channel != _updates.Channel || _readyUpdate?.Version == package.Version)
+            if (_stopping.IsCancellationRequested || channel != _updates.Channel)
+                return;
+
+            _gallery.SetUpdateState(state);
+            if (state == UpdateState.UpToDate)
+                ClearReadyUpdate();
+            if (package is null || _readyUpdate?.Version == package.Version)
                 return;
 
             _readyUpdate = package;
@@ -215,6 +238,17 @@ public partial class App : Application
         else if (!UserSettings.SaveShortcut(shortcut))
             ShowTrayStatus("Could not save the keyboard shortcut.");
         UpdateShortcutMenu();
+    }
+
+    private string RegisterPrintScreen()
+    {
+        if (!_hotkey.TryRegister(CaptureShortcut.Print, renew: true))
+            return "Could not register Print Screen.";
+
+        UpdateShortcutMenu();
+        var saved = UserSettings.SaveShortcut(CaptureShortcut.Print);
+        var assigned = UserSettings.TakePrintScreen();
+        return saved && assigned ? "Print Screen is ready." : "Print Screen is active. Could not save the shortcut.";
     }
 
     private void UpdateShortcutMenu()

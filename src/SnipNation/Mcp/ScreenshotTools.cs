@@ -302,7 +302,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
                 edits.NextNumber,
                 Annotations = edits.Annotations.Select((mark, index) => new
                 {
-                    Index = index, mark.Kind, mark.Points,
+                    Index = index, mark.Kind, mark.Points, mark.Transform,
                     Preset = mark.PresetIndex is { } slot ? (int?)(AnnotationPresetStore.PositionOf(slot) + 1) : null,
                     Text = mark.Kind == AnnotationKind.Text ? mark.Text : null,
                     Number = mark.Kind == AnnotationKind.Number ? (int?)mark.Number : null,

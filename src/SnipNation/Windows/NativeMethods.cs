@@ -17,6 +17,7 @@ internal static class NativeMethods
     internal const int Cloaked = 14;
 
     internal delegate bool WindowCallback(nint window, nint parameter);
+    internal delegate nint KeyboardCallback(int code, nint message, nint data);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativePoint
@@ -57,6 +58,24 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern bool UnregisterHotKey(nint window, int id);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    internal static extern nint SetWindowsHookEx(int id, KeyboardCallback callback, nint module, uint threadId);
+
+    [DllImport("user32.dll")]
+    internal static extern bool UnhookWindowsHookEx(nint hook);
+
+    [DllImport("user32.dll")]
+    internal static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
+
+    [DllImport("user32.dll")]
+    internal static extern short GetAsyncKeyState(int key);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    internal static extern nint GetModuleHandle(string? moduleName);
+
+    [DllImport("shell32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    internal static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
     [DllImport("user32.dll")]
     internal static extern bool GetCursorPos(out NativePoint point);

@@ -27,7 +27,7 @@ public partial class ScreenshotApp
         {
             source.InsertAnnotation(annotation);
             await source.CopySelectionAsync();
-            Click(destination, "PasteButton");
+            destination.Paste();
         }
         Click(source, "SaveButton");
         Click(destination, "SaveButton");
@@ -58,6 +58,6 @@ public partial class ScreenshotApp
                 throw new InvalidOperationException($"The pasted {original.Kind} element is outside the destination screenshot.");
         }
 
-        Console.WriteLine("Verified editable clipboard copies of all eight element kinds between screenshots.");
+        Console.WriteLine("Verified editable clipboard copies of every element kind between screenshots.");
     }
 }

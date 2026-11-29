@@ -14,6 +14,7 @@ internal sealed class EditorSurface : FrameworkElement
     private Annotation? _preview;
     private int _selection = -1;
     private bool _moving;
+    private bool _showSelection;
     private double _zoom = 1;
     private PixelRect? _cropSelection;
 
@@ -36,15 +37,16 @@ internal sealed class EditorSurface : FrameworkElement
     }
 
     internal void SetView(IReadOnlyList<Annotation> annotations, int selection, Annotation? preview, bool moving, double zoom,
-        PixelRect? cropSelection)
+        PixelRect? cropSelection, bool showSelection = true)
     {
         _annotations = annotations;
         _selection = selection;
         _preview = preview;
         _moving = moving;
+        _showSelection = showSelection;
         _zoom = zoom;
         _cropSelection = cropSelection;
-        ClipToBounds = selection < 0 || annotations[selection].Image is null;
+        ClipToBounds = cropSelection is null && (selection < 0 || !showSelection);
         InvalidateVisual();
     }
 
@@ -59,29 +61,27 @@ internal sealed class EditorSurface : FrameworkElement
             context.PushOpacity(0.62);
             context.DrawGeometry(Brand.BrushFor("PaneBrush"), null, outside);
             context.Pop();
-            context.DrawRectangle(null, new Pen(Brand.BrushFor("AccentBrush"), 2 / _zoom), cropBounds);
+            var accent = Brand.BrushFor("AccentBrush");
+            var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / _zoom);
+            context.DrawRectangle(null, new Pen(outline.Brush, 4 / _zoom), cropBounds);
+            context.DrawRectangle(null, new Pen(accent, 2 / _zoom), cropBounds);
+            var middleX = crop.X + crop.Width / 2.0;
+            var middleY = crop.Y + crop.Height / 2.0;
+            Point[] grips = [cropBounds.TopLeft, cropBounds.TopRight, cropBounds.BottomLeft, cropBounds.BottomRight,
+                new(middleX, crop.Y), new(middleX, crop.Bottom), new(crop.X, middleY), new(crop.Right, middleY)];
+            foreach (var grip in grips)
+                ElementTransform.DrawGrip(context, grip, 5 / _zoom, accent, outline);
         }
-        if (_selection < 0)
+        if (_selection < 0 || !_showSelection)
             return;
 
         var selected = _moving && _preview is not null ? _preview : _annotations[_selection];
-        if (selected.Image is not null)
-        {
-            ImageTransform.DrawHandles(context, selected, _zoom);
-            return;
-        }
-        var bounds = AnnotationGraphics.Create(selected).Bounds;
-        if (bounds.IsEmpty)
-            return;
-
-        bounds.Inflate(3 / _zoom, 3 / _zoom);
-        var pen = new Pen(Brand.BrushFor("AccentBrush"), 1.5 / _zoom) { DashStyle = DashStyles.Dash };
-        context.DrawRectangle(null, new Pen(Brand.BrushFor("PaneBrush"), 2.5 / _zoom), bounds);
-        context.DrawRectangle(null, pen, bounds);
+        ElementTransform.DrawHandles(context, selected, _zoom);
         if (selected is { Kind: AnnotationKind.Number, Points: [_, var target] })
         {
             var outline = new Pen(Brand.BrushFor("PaneBrush"), 1 / _zoom);
-            context.DrawEllipse(Brand.BrushFor("AccentBrush"), outline, new Point(target.X, target.Y), 4.5 / _zoom, 4.5 / _zoom);
+            var point = AnnotationGraphics.Placement(selected).Transform(new Point(target.X, target.Y));
+            context.DrawEllipse(Brand.BrushFor("AccentBrush"), outline, point, 4.5 / _zoom, 4.5 / _zoom);
         }
     }
 
