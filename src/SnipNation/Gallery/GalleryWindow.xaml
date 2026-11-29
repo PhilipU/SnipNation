@@ -41,10 +41,16 @@
                 <Button DockPanel.Dock="Right" Content="×" FontSize="18" Width="30" Height="30"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         Padding="0" ToolTip="Close" AutomationProperties.Name="Close gallery" Click="CloseClicked" />
-                <Button HorizontalAlignment="Left" Height="32" Padding="10,4" Content="Screenshot"
+                <Button x:Name="CaptureButton" DockPanel.Dock="Left" Height="32" Padding="10,4" Content="New Screenshot"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         Background="{StaticResource AccentBrush}" Foreground="{StaticResource PaneBrush}"
                         BorderBrush="{StaticResource AccentBrush}" FontWeight="SemiBold" Click="ScreenshotClicked" />
+                <Button x:Name="OpenImageButton" Style="{StaticResource GalleryIconButton}" DockPanel.Dock="Left"
+                        Margin="8,0,0,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Content="{editor:SvgIcon open-image}" ToolTip="Open image" AutomationProperties.Name="Open image"
+                        Click="OpenImageClicked" />
+                <TextBlock x:Name="CaptureTotal" Text="0 screenshots" VerticalAlignment="Center" TextAlignment="Right"
+                           TextTrimming="CharacterEllipsis" Margin="8,0" FontSize="11" Foreground="{StaticResource MutedInkBrush}" />
             </DockPanel>
             <ListBox x:Name="PreviewList" Grid.Row="1" Background="Transparent" BorderThickness="0"
                      Padding="0" AutomationProperties.Name="Recent screenshots"

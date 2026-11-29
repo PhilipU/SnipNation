@@ -1,8 +1,10 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SnipNation.Core;
@@ -20,14 +22,17 @@ public partial class ScreenshotApp
     {
         var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
         var blur = new Annotation(AnnotationKind.Obscure, [new(312, 115), new(637, 175)], 0xFF000000, 12,
-            Filter: ObscureFilter.Blur, PresetIndex: 1);
+            Filter: ObscureFilter.GaussianBlur, PresetIndex: 2);
         var pixelate = blur with { Points = [new(112, 211), new(433, 276)], Filter = ObscureFilter.Pixelate, PresetIndex = 5 };
-        var cover = blur with { Points = [new(488, 300), new(646, 342)], Argb = 0x662D70E8, Filter = ObscureFilter.Cover };
-        CaptureStore.SaveEdits(capture, new CaptureEdits([blur, pixelate, cover]));
-        VerifyFilters(page, blur, cover);
+        var horizontal = blur with { Points = [new(488, 300), new(646, 342)], Filter = ObscureFilter.HorizontalBlur, PresetIndex = 6 };
+        CaptureStore.SaveEdits(capture, new CaptureEdits([blur, pixelate, horizontal]));
+        VerifyFilters(page, blur, horizontal with { Argb = 0xFF2D70E8, Filter = ObscureFilter.Cover });
 
         var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
         ShowForScreenshot(editor, activate: true);
+        VerifyObscureOptions(editor, pixelate);
+        if (testInput)
+            await VerifyZoomShortcuts(editor);
         const int textPosition = 8;
         var textPreset = AnnotationPresetStore.IndexAt(textPosition);
         var textTool = (RadioButton)editor.FindName("TextTool");
@@ -65,7 +70,63 @@ public partial class ScreenshotApp
 
         SavePresetPickers(capture, presets, output, [AnnotationKind.Obscure]);
         VerifyElementTransforms(blur);
-        Console.WriteLine("Verified inline text, crop controls, element transforms, and all three obscuring filters.");
+        Console.WriteLine("Verified inline text, crop controls, zoom, element transforms, and obscuring filters.");
+    }
+
+    private static async Task VerifyZoomShortcuts(EditorWindow editor)
+    {
+        var openRequested = false;
+        editor.OpenImageRequested += () => openRequested = true;
+        Click(editor, "OpenImageButton");
+        if (!openRequested)
+            throw new InvalidOperationException("The editor did not route Open image.");
+
+        var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        surface.Focus();
+        var zoom = (TextBlock)editor.FindName("ZoomText");
+        var original = zoom.Text;
+        await PressZoom(0x6B);
+        if (zoom.Text == original)
+            throw new InvalidOperationException("Ctrl+Plus on the numeric keypad did not zoom in.");
+        await PressZoom(0x6D);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("Ctrl+Minus on the numeric keypad did not zoom out.");
+        await PressZoom(0xBB, shift: true);
+        if (zoom.Text == original)
+            throw new InvalidOperationException("Ctrl+Plus on the main keyboard did not zoom in.");
+        await PressZoom(0xBD);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("Ctrl+Minus on the main keyboard did not zoom out.");
+
+        static async Task PressZoom(byte key, bool shift = false)
+        {
+            keybd_event(0x11, 0, 0, 0);
+            if (shift)
+                keybd_event(0x10, 0, 0, 0);
+            keybd_event(key, 0, 0, 0);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            keybd_event(key, 0, 2, 0);
+            if (shift)
+                keybd_event(0x10, 0, 2, 0);
+            keybd_event(0x11, 0, 2, 0);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private static void VerifyObscureOptions(Window owner, Annotation pixelate)
+    {
+        var dialog = new AnnotationStyleDialog(owner, pixelate);
+        var filter = (ComboBox)dialog.FindName("FilterBox");
+        var strength = (ComboBox)dialog.FindName("SizeBox");
+        var strengths = strength.Items.OfType<ComboBoxItem>().Select(item => (double)item.Tag).ToArray();
+        if (((FrameworkElement)dialog.FindName("ColorRow")).Visibility != Visibility.Collapsed ||
+            !filter.Items.OfType<ComboBoxItem>().Select(item => (ObscureFilter)item.Tag).SequenceEqual(ToolPresets.FilterChoices) ||
+            !strengths.Take(3).SequenceEqual(new double[] { 1, 2, 3 }))
+            throw new InvalidOperationException("Obscure settings did not offer filter previews and strengths starting at one pixel.");
+        strength.SelectedIndex = 0;
+        if (dialog.EditedAnnotation is not { Filter: ObscureFilter.Pixelate, Size: 1 })
+            throw new InvalidOperationException("The smallest strength could not be applied.");
+        dialog.Close();
     }
 
     private static async Task DragCropCorner(EditorSurface surface)
@@ -114,6 +175,28 @@ public partial class ScreenshotApp
         if (!visibleDifference || !ReadPixel(blurred, outside).SequenceEqual(ReadPixel(page, outside)) ||
             !ReadPixel(covered, new Int32Rect(500, 320, 1, 1)).SequenceEqual(new byte[] { 0xE8, 0x70, 0x2D, 0xFF }))
             throw new InvalidOperationException("The filtered image is missing a clipped blur, pixelation, or solid cover.");
+
+        const int width = 12;
+        const int height = 12;
+        const int stride = width * 4;
+        var pixels = new byte[stride * height];
+        for (int i = 3; i < pixels.Length; i += 4)
+            pixels[i] = 255;
+        Array.Fill(pixels, (byte)255, (6 * width + 6) * 4, 3);
+        var impulse = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        var horizontal = ObscureEffects.Apply(impulse, ObscureFilter.HorizontalBlur, 2);
+        var vertical = ObscureEffects.Apply(impulse, ObscureFilter.VerticalBlur, 2);
+        var box = ObscureEffects.Apply(impulse, ObscureFilter.BoxBlur, 2);
+        var gaussian = ObscureEffects.Apply(impulse, ObscureFilter.GaussianBlur, 2);
+        if (Sample(horizontal, 7, 6) == 0 || Sample(horizontal, 6, 7) != 0 ||
+            Sample(vertical, 6, 7) == 0 || Sample(vertical, 7, 6) != 0 ||
+            Sample(box, 8, 8) == 0 || Sample(gaussian, 6, 6) <= Sample(box, 6, 6) ||
+            Sample(ObscureEffects.Apply(impulse, ObscureFilter.Pixelate, 1), 6, 6) != 255 ||
+            Sample(ObscureEffects.Apply(impulse, ObscureFilter.Pixelate, 2), 8, 8) != 0 ||
+            Sample(ObscureEffects.Apply(impulse, ObscureFilter.Pixelate, 3), 8, 8) == 0)
+            throw new InvalidOperationException("Directional, box, Gaussian, or small-block filters returned unexpected pixels.");
+
+        static byte Sample(BitmapSource image, int x, int y) => ReadPixel(image, new Int32Rect(x, y, 1, 1))[0];
     }
 
     private static void VerifyElementTransforms(Annotation annotation)
@@ -170,17 +253,84 @@ public partial class ScreenshotApp
         var list = (ListBox)gallery.FindName("PreviewList");
         var settingsOpened = false;
         var checkRequested = false;
+        var restartRequested = false;
+        var imageRequested = false;
+        var captureRequested = false;
         CaptureFile? selected = null;
         gallery.SettingsRequested += () => settingsOpened = true;
         gallery.UpdateCheckRequested += () => checkRequested = true;
+        gallery.UpdateRestartRequested += () => restartRequested = true;
+        gallery.OpenImageRequested += () => imageRequested = true;
+        gallery.CaptureRequested += () => captureRequested = true;
         gallery.EditRequested += capture => selected = capture;
         list.SelectedIndex = list.Items.Count - 1;
         ((MenuItem)list.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(gallery, "SettingsButton");
+        Click(gallery, "OpenImageButton");
         Click(gallery, "CheckUpdatesButton");
-        if (list.Items.Count != recent.Count || selected != recent[0] || !settingsOpened || !checkRequested)
+        Click(gallery, "CaptureButton");
+        if (list.Items.Count != recent.Count || selected != recent[0] || !settingsOpened || !checkRequested || !imageRequested)
             throw new InvalidOperationException("The gallery did not show the newest screenshot last or route its footer actions.");
+        var total = (TextBlock)gallery.FindName("CaptureTotal");
+        if (!captureRequested || ((Button)gallery.FindName("CaptureButton")).Content as string != "New Screenshot" ||
+            total.Text != "0 screenshots")
+            throw new InvalidOperationException("The gallery did not show the capture action and the empty screenshot count.");
+        gallery.SetHistory(42, recent);
+        if (total.Text != "42 screenshots")
+            throw new InvalidOperationException("The gallery count did not show the complete history.");
+        gallery.SetUpdateState(UpdateState.Available);
+        var update = (Button)gallery.FindName("CheckUpdatesButton");
+        Click(gallery, "CheckUpdatesButton");
+        if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")))
+            throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
         list.SelectedIndex = -1;
+    }
+
+    private static async Task VerifyMonitorClicks()
+    {
+        var desktop = DesktopSnapshot.Take().Frames[0];
+        var bounds = desktop.Bounds;
+        var left = bounds with { Width = bounds.Width / 2 };
+        var right = new PixelRect(left.Right, bounds.Y, bounds.Width - left.Width, bounds.Height);
+        var snapshot = new DesktopSnapshot([
+            new MonitorFrame(left, Images.Crop(desktop.Image, left.RelativeTo(bounds))),
+            new MonitorFrame(right, Images.Crop(desktop.Image, right.RelativeTo(bounds)))], []);
+        var wasPositioned = NativeMethods.GetCursorPos(out var original);
+        try
+        {
+            if (!SetCursorPos(right.X + right.Width / 2, right.Y + right.Height / 2))
+                throw new InvalidOperationException("Could not move the cursor to test monitor capture.");
+
+            if (await CaptureClick(doubleClick: false) != right)
+                throw new InvalidOperationException("A single click did not capture just the monitor under the pointer.");
+            await Task.Delay(TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()));
+            if (await CaptureClick(doubleClick: true) != bounds)
+                throw new InvalidOperationException("A double-click did not capture both monitors in one rectangle.");
+        }
+        finally
+        {
+            if (wasPositioned)
+                SetCursorPos(original.X, original.Y);
+        }
+        Console.WriteLine("Verified single-click monitor capture and double-click desktop capture.");
+
+        async Task<PixelRect?> CaptureClick(bool doubleClick)
+        {
+            using var session = new CaptureSession(snapshot, Current.Dispatcher);
+            var capture = session.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ClickMouse();
+            if (doubleClick)
+                ClickMouse();
+            return await capture.WaitAsync(TimeSpan.FromSeconds(8));
+        }
+
+        static void ClickMouse()
+        {
+            mouse_event(0x0002, 0, 0, 0, 0);
+            mouse_event(0x0004, 0, 0, 0, 0);
+        }
     }
 
     private static async Task VerifyPrintScreen()

@@ -8,6 +8,25 @@ public sealed class CaptureStoreTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("snipnation-tests-").FullName;
 
     [Fact]
+    public void HistoryCountsValidCapturesBeyondThePreviewLimit()
+    {
+        var store = new CaptureStore(_root);
+        Assert.Equal(0, store.ReadHistory(2).Total);
+
+        for (var index = 0; index < 40; index++)
+            store.SaveCapture(stream => stream.Write("original"u8));
+        var incomplete = store.SaveCapture(stream => stream.Write("incomplete"u8));
+        File.Delete(incomplete.OriginalPath);
+        Directory.CreateDirectory(Path.Combine(_root, "Unrelated"));
+
+        var (total, recent) = store.ReadHistory(36);
+
+        Assert.Equal(40, total);
+        Assert.Equal(36, recent.Count);
+        Assert.Equal(store.Recent(36).Select(capture => capture.Id), recent.Select(capture => capture.Id));
+    }
+
+    [Fact]
     public void MarkingsRoundTripAndTheOriginalIsPreserved()
     {
         var store = new CaptureStore(_root);

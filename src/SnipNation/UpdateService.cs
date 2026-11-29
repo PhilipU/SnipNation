@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Velopack;
 using Velopack.Locators;
@@ -31,11 +32,29 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     private bool _restarting;
 
     internal bool IsInstalled => locator.CurrentlyInstalledVersion is not null;
+    internal bool CanInstallUpdates => IsInstalled && HasInstalledUpdater();
     internal UpdateChannel Channel => _channel;
 
-    internal static bool CanAutoApply(IVelopackLocator locator, UpdateChannel? preferred) =>
-        locator.CurrentlyInstalledVersion is { } installed && locator.GetLatestLocalFullPackage() is { } package &&
-        package.Version > installed && IsForChannel(locator, package, ResolveChannel(locator, preferred));
+    internal bool ApplyPreparedUpdateOnLaunch()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_RESTART")) ||
+            locator.CurrentlyInstalledVersion is not { } installed)
+            return false;
+
+        var package = locator.GetLocalPackages()
+            .Where(asset => IsForChannel(locator, asset, Channel) && asset.Version != installed &&
+                (asset.Version > installed || (Channel == UpdateChannel.Stable && locator.Channel == BetaFeed)))
+            .MaxBy(asset => asset.Version);
+        try
+        {
+            return package is not null && StartUpdater(package);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        {
+            Trace.TraceWarning("Apply startup update: {0}", error.Message);
+            return false;
+        }
+    }
 
     private static UpdateChannel ResolveChannel(IVelopackLocator locator, UpdateChannel? preferred) =>
         preferred ?? (locator.Channel == BetaFeed ? UpdateChannel.Beta : UpdateChannel.Stable);
@@ -67,7 +86,7 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             while (!cancellationToken.IsCancellationRequested)
             {
                 await CheckAsync(Channel, report, cancellationToken);
-                await _checkRequested.WaitAsync(TimeSpan.FromDays(1), cancellationToken);
+                await _checkRequested.WaitAsync(TimeSpan.FromMinutes(5), cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -115,26 +134,63 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         await _packageLock.WaitAsync(cancellationToken);
         try
         {
-            var channel = Channel;
-            if (!IsForChannel(locator, package, channel) || locator.PackagesDir is not { } directory ||
-                !File.Exists(Path.Combine(directory, Path.GetFileName(package.FileName))))
-                return false;
-
-            if (channel == UpdateChannel.Stable)
-            {
-                // Older stable builds would also auto-apply a newer cached beta on their next launch.
-                foreach (var cached in locator.GetLocalPackages().Where(asset => IsForChannel(locator, asset, UpdateChannel.Beta)))
-                    File.Delete(Path.Combine(directory, cached.FileName));
-            }
-
-            CreateManager(channel).WaitExitThenApplyUpdates(package);
-            _restarting = true;
-            return true;
+            _restarting = StartUpdater(package);
+            return _restarting;
         }
         finally
         {
             _packageLock.Release();
         }
+    }
+
+    private bool StartUpdater(VelopackAsset package)
+    {
+        var channel = Channel;
+        if (!CanInstallUpdates || !IsForChannel(locator, package, channel) || locator.PackagesDir is not { } directory ||
+            string.IsNullOrEmpty(package.FileName) || Path.GetFileName(package.FileName) != package.FileName ||
+            !File.Exists(Path.Combine(directory, package.FileName)))
+            return false;
+
+        if (channel == UpdateChannel.Stable)
+        {
+            // Earlier stable builds might auto-apply a newer beta left in their package cache.
+            foreach (var cached in locator.GetLocalPackages().Where(asset => IsForChannel(locator, asset, UpdateChannel.Beta)))
+                File.Delete(Path.Combine(directory, cached.FileName));
+        }
+
+        CreateManager(channel).WaitExitThenApplyUpdates(package, silent: true);
+        return true;
+    }
+
+    private bool HasInstalledUpdater()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (locator.UpdateExePath is not { } updater || !Path.IsPathFullyQualified(updater) || !File.Exists(updater))
+            return false;
+
+        updater = Path.GetFullPath(updater);
+        var root = Path.GetDirectoryName(updater);
+        if (!string.Equals(Path.GetFileName(updater), "Update.exe", StringComparison.OrdinalIgnoreCase) ||
+            (!string.Equals(root, locator.RootAppDir, StringComparison.OrdinalIgnoreCase) &&
+                (local.Length == 0 || !string.Equals(root, Path.Combine(local, "SnipNation"), StringComparison.OrdinalIgnoreCase))))
+            return false;
+
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        return !IsInDirectory(updater, Path.GetTempPath()) &&
+            !IsInDirectory(updater, Environment.GetEnvironmentVariable("TEMP")) &&
+            !IsInDirectory(updater, Environment.GetEnvironmentVariable("TMP")) &&
+            (local.Length == 0 || !IsInDirectory(updater, Path.Combine(local, "Temp"))) &&
+            (windows.Length == 0 || !IsInDirectory(updater, Path.Combine(windows, "Temp")));
+    }
+
+    private static bool IsInDirectory(string path, string? directory)
+    {
+        if (directory is null || !Path.IsPathFullyQualified(directory))
+            return false;
+
+        var relative = Path.GetRelativePath(directory, path);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
     private static bool IsForChannel(IVelopackLocator locator, VelopackAsset package, UpdateChannel channel) =>

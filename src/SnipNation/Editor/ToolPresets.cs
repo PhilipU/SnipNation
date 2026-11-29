@@ -22,6 +22,11 @@ internal sealed class ToolPresets(string directory)
     private const uint Black = 0xFF000000;
 
     private static readonly uint[] BasicColors = [Red, Green, Yellow, Blue];
+    private static readonly AnnotationStyle[] FixedObscureStyles =
+    [
+        new(Black, 2, Filter: ObscureFilter.GaussianBlur), new(Black, 4, Filter: ObscureFilter.BoxBlur),
+        new(Black, 2, Filter: ObscureFilter.Pixelate), new(Black, 3, Filter: ObscureFilter.Pixelate)
+    ];
 
     private static readonly Lazy<StyleColor[]> Colors = new(() =>
     [
@@ -120,16 +125,18 @@ internal sealed class ToolPresets(string directory)
         ],
         [AnnotationKind.Obscure] =
         [
-            new(Black, 8, Filter: ObscureFilter.Blur), new(Black, 12, Filter: ObscureFilter.Blur),
-            new(Black, 20, Filter: ObscureFilter.Blur), new(Black, 32, Filter: ObscureFilter.Blur),
-            new(Black, 8, Filter: ObscureFilter.Pixelate), new(Black, 12, Filter: ObscureFilter.Pixelate),
-            new(Black, 20, Filter: ObscureFilter.Pixelate), new(Black, 32, Filter: ObscureFilter.Pixelate)
+            new(Black, 6, Filter: ObscureFilter.Blur), new(Black, 16, Filter: ObscureFilter.Blur),
+            new(Black, 8, Filter: ObscureFilter.GaussianBlur), new(Black, 12, Filter: ObscureFilter.BoxBlur),
+            new(Black, 8, Filter: ObscureFilter.Pixelate), new(Black, 16, Filter: ObscureFilter.Pixelate),
+            new(Black, 12, Filter: ObscureFilter.HorizontalBlur), new(Black, 12, Filter: ObscureFilter.VerticalBlur)
         ]
     };
     private readonly AnnotationPresetStore _store = new(directory);
 
     internal static IReadOnlyList<StyleColor> Palette => Colors.Value;
     internal static IEnumerable<AnnotationKind> Kinds => Defaults.Keys;
+    internal static IEnumerable<ObscureFilter> FilterChoices => Enum.GetValues<ObscureFilter>()
+        .Where(filter => filter != ObscureFilter.Cover);
 
     internal AnnotationStyle Get(AnnotationKind kind, int index)
     {
@@ -139,7 +146,10 @@ internal sealed class ToolPresets(string directory)
             throw new ArgumentOutOfRangeException(nameof(index));
         if (!AnnotationPresetStore.IsEditable(index))
         {
-            var color = BasicColors[AnnotationPresetStore.PositionOf(index)];
+            var position = AnnotationPresetStore.PositionOf(index);
+            if (kind == AnnotationKind.Obscure)
+                return FixedObscureStyles[position];
+            var color = BasicColors[position];
             return kind switch
             {
                 AnnotationKind.Highlight => Highlight(color),
@@ -151,7 +161,12 @@ internal sealed class ToolPresets(string directory)
         try
         {
             if (_store.Load(kind, index) is { } saved)
-                return saved;
+            {
+                if (kind != AnnotationKind.Obscure)
+                    return saved;
+                if (saved.Filter != ObscureFilter.Cover)
+                    return saved with { Argb = Black, Size = ObscureEffects.Strength(saved.Size) };
+            }
         }
         catch (Exception error) when (Images.IsFileError(error))
         {
@@ -202,8 +217,12 @@ internal sealed class ToolPresets(string directory)
 
     internal static string FilterLabel(ObscureFilter filter) => filter switch
     {
-        ObscureFilter.Blur => "Blur",
+        ObscureFilter.Blur => "Soft blur",
         ObscureFilter.Pixelate => "Pixelate",
+        ObscureFilter.GaussianBlur => "Gaussian blur",
+        ObscureFilter.BoxBlur => "Box blur",
+        ObscureFilter.HorizontalBlur => "Horizontal blur",
+        ObscureFilter.VerticalBlur => "Vertical blur",
         _ => "Solid cover"
     };
 
@@ -224,7 +243,7 @@ internal sealed class ToolPresets(string directory)
             AnnotationKind.Obscure => FilterLabel(style.Filter),
             _ => $"{size}, {style.Pattern}"
         };
-        var description = kind == AnnotationKind.Obscure && style.Filter != ObscureFilter.Cover
+        var description = kind == AnnotationKind.Obscure
             ? $"{details}, {size}" : $"{color}, {details}";
         return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {description}";
     }

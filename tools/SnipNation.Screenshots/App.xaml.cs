@@ -100,13 +100,16 @@ public partial class ScreenshotApp : Application
         VerifyJpeg(text);
 
         var gallery = new GalleryWindow();
-        var recent = store.Recent(GalleryWindow.HistoryLimit);
+        var (total, recent) = store.ReadHistory(GalleryWindow.HistoryLimit);
         foreach (var capture in recent)
             gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
         gallery.SetUpdateState(UpdateState.UpToDate);
         gallery.Present(activate: false, previousForeground: 0);
         VerifyGallery(gallery, recent);
+        gallery.SetHistory(total, recent);
+        gallery.SetUpdateState(UpdateState.Available);
         SaveView(gallery, output, "gallery.png");
+        gallery.SetUpdateState(UpdateState.UpToDate);
         if (desktop)
         {
             var document = ShowDocument(firstPage);
@@ -135,6 +138,7 @@ public partial class ScreenshotApp : Application
         {
             await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
+            await VerifyMonitorClicks();
             await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
@@ -199,9 +203,8 @@ public partial class ScreenshotApp : Application
         selection.Move(popupPoint);
         if (selection.Highlight != popupBounds)
             throw new InvalidOperationException("Hovering over the pop-up did not outline the pop-up.");
-        selection.Press(popupPoint, 4);
-        if (selection.Release(popupPoint) is not { } popupArea || popupArea != popupBounds)
-            throw new InvalidOperationException("Clicking the pop-up did not capture its bounds.");
+        if (selection.Confirm() is not { } popupArea || popupArea != popupBounds)
+            throw new InvalidOperationException("Confirming over the pop-up did not capture its bounds.");
 
         selection.Move(mainPoint);
         if (selection.Confirm() is not { } mainArea || mainArea != mainBounds)
@@ -263,17 +266,16 @@ public partial class ScreenshotApp : Application
         {
             PackageId = "SnipNation",
             Version = SemanticVersion.Parse(nextBeta),
-            Type = VelopackAssetType.Full
+            Type = VelopackAssetType.Full,
+            FileName = $"SnipNation-{nextBeta}-beta-full.nupkg"
         };
         var stableInstall = new TestVelopackLocator("SnipNation", currentStable, folder,
-            appDir: null, rootDir: null, updateExe: null, channel: "win", localPackage: beta);
+            appDir: null, rootDir: null, updateExe: null, channel: "win");
         var updates = new UpdateService(stableInstall, preferred: null);
         var feeds = new SimpleFileSource(new DirectoryInfo(folder));
         var stable = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
-        if (updates.Channel != UpdateChannel.Stable || stable?.TargetFullRelease.Version.ToString() != nextStable ||
-            UpdateService.CanAutoApply(stableInstall, preferred: null) ||
-            !UpdateService.CanAutoApply(stableInstall, UpdateChannel.Beta))
-            throw new InvalidOperationException("Stable did not exclude a cached beta unless the user opted in.");
+        if (updates.Channel != UpdateChannel.Stable || stable?.TargetFullRelease.Version.ToString() != nextStable)
+            throw new InvalidOperationException("Stable did not select the release from its feed.");
 
         updates.SelectChannel(UpdateChannel.Beta);
         var preview = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
@@ -291,7 +293,44 @@ public partial class ScreenshotApp : Application
         if (rollback is not { IsDowngrade: true } || rollback.TargetFullRelease.Version.ToString() != nextStable)
             throw new InvalidOperationException("Switching to Stable did not offer the latest stable package.");
 
-        Console.WriteLine("Verified stable and beta update selection, cached package isolation, and rollback to stable.");
+        var installed = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            $"SnipNation Update Test {Guid.NewGuid():N}"));
+        try
+        {
+            File.WriteAllBytes(Path.Combine(installed.FullName, "Update.exe"), []);
+            File.WriteAllBytes(Path.Combine(folder, beta.FileName), []);
+            var betaReady = new RecordingUpdateLocator(currentStable, folder, installed.FullName, "win", beta);
+            updates = new UpdateService(betaReady, preferred: null);
+            if (updates.ApplyPreparedUpdateOnLaunch() || await updates.ScheduleRestartAsync(beta, CancellationToken.None) ||
+                betaReady.Started)
+                throw new InvalidOperationException("Stable attempted to apply a cached beta.");
+
+            updates.SelectChannel(UpdateChannel.Beta);
+            if (!updates.ApplyPreparedUpdateOnLaunch() || !await updates.ScheduleRestartAsync(beta, CancellationToken.None) ||
+                betaReady.Starts != 2)
+                throw new InvalidOperationException("The prepared beta did not launch the installed updater from both entry points.");
+
+            var stablePackage = rollback.TargetFullRelease;
+            File.WriteAllBytes(Path.Combine(folder, stablePackage.FileName), []);
+            var stableReady = new RecordingUpdateLocator(nextBeta, folder, installed.FullName, "beta", stablePackage, beta);
+            updates = new UpdateService(stableReady, UpdateChannel.Stable);
+            if (!updates.ApplyPreparedUpdateOnLaunch() || !stableReady.Started || File.Exists(Path.Combine(folder, beta.FileName)))
+                throw new InvalidOperationException("The prepared stable release was not selected on the next launch.");
+
+            var temporary = Directory.CreateDirectory(Path.Combine(folder, "Temporary updater"));
+            File.WriteAllBytes(Path.Combine(temporary.FullName, "Update.exe"), []);
+            var tempUpdater = new RecordingUpdateLocator(currentStable, folder, temporary.FullName, "win", stablePackage);
+            updates = new UpdateService(tempUpdater, preferred: null);
+            if (updates.CanInstallUpdates || updates.ApplyPreparedUpdateOnLaunch() ||
+                await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) || tempUpdater.Started)
+                throw new InvalidOperationException("SnipNation tried to start an updater in the Windows temporary directory.");
+        }
+        finally
+        {
+            installed.Delete(recursive: true);
+        }
+
+        Console.WriteLine("Verified stable and beta feeds, prepared updates, and installed updater paths for both restart flows.");
 
         void WriteFeed(string channel, string version)
         {
@@ -302,6 +341,24 @@ public partial class ScreenshotApp : Application
                 FileName = $"SnipNation-{version}{suffix}-full.nupkg"
             };
             File.WriteAllText(Path.Combine(folder, $"releases.{channel}.json"), JsonSerializer.Serialize(new { Assets = new[] { entry } }));
+        }
+    }
+
+    private sealed class RecordingUpdateLocator(string version, string folder, string root, string channel,
+        params VelopackAsset[] packages) : TestVelopackLocator("SnipNation", version, folder,
+        appDir: root, rootDir: root, updateExe: Path.Combine(root, "Update.exe"), channel), IProcessImpl
+    {
+        internal int Starts { get; private set; }
+        internal bool Started => Starts > 0;
+        public override List<VelopackAsset> GetLocalPackages() => [.. packages];
+
+        void IProcessImpl.StartProcess(string exePath, IEnumerable<string> args, string? workDir, bool showWindow)
+        {
+            var command = args.ToArray();
+            if (exePath != UpdateExePath || workDir != RootAppDir || !command.Contains("apply") ||
+                !command.Contains(Path.Combine(PackagesDir!, packages[0].FileName)))
+                throw new InvalidOperationException("The updater did not start from its installed path with the expected package.");
+            Starts++;
         }
     }
 
@@ -326,13 +383,25 @@ public partial class ScreenshotApp : Application
             var firstIcon = (tool.Content as Image)?.Source
                 ?? throw new InvalidOperationException($"The active {kind} tool did not show its preset icon.");
 
-            for (var position = 0; position < colors.Length; position++)
+            if (kind == AnnotationKind.Obscure)
             {
-                var size = kind is AnnotationKind.Text or AnnotationKind.Number ? 28 : 4;
-                var color = kind == AnnotationKind.Highlight ? (colors[position] & 0x00FFFFFF) | 0x73000000 : colors[position];
-                var index = (int)((Button)buttons.Children[position]).Tag;
-                if (presets.Get(kind, index) != new AnnotationStyle(color, size) || AnnotationPresetStore.IsEditable(index))
-                    throw new InvalidOperationException($"The {kind} tool is missing its basic style in position {position + 1}.");
+                var styles = buttons.Children.Cast<Button>().Select(button => presets.Get(kind, (int)button.Tag)).ToArray();
+                if (styles.Distinct().Count() != styles.Length || styles.Select(style => style.Filter).Distinct().Count() != 6 ||
+                    styles.Any(style => style.Filter == ObscureFilter.Cover) ||
+                    !styles.Any(style => style is { Filter: ObscureFilter.Pixelate, Size: 2 }) ||
+                    !styles.Any(style => style is { Filter: ObscureFilter.Pixelate, Size: 3 }))
+                    throw new InvalidOperationException("The Obscure presets did not offer all six filters and small pixel blocks.");
+            }
+            else
+            {
+                for (var position = 0; position < colors.Length; position++)
+                {
+                    var size = kind is AnnotationKind.Text or AnnotationKind.Number ? 28 : 4;
+                    var color = kind == AnnotationKind.Highlight ? (colors[position] & 0x00FFFFFF) | 0x73000000 : colors[position];
+                    var index = (int)((Button)buttons.Children[position]).Tag;
+                    if (presets.Get(kind, index) != new AnnotationStyle(color, size) || AnnotationPresetStore.IsEditable(index))
+                        throw new InvalidOperationException($"The {kind} tool is missing its basic style in position {position + 1}.");
+                }
             }
             CheckPickerBounds();
 

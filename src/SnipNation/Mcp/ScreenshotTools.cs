@@ -88,6 +88,20 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
             captureBounds: area, clipboardCopied: copyToClipboard ? copied : null);
     }, cancellationToken);
 
+    [McpServerTool(Name = "import_image", Destructive = false)]
+    [Description("Store a local image as an editable gallery item and optionally return a preview.")]
+    public Task<CallToolResult> ImportImage(string path, bool includePreview = true, int maxDimension = 1600,
+        CancellationToken cancellationToken = default) => OnDesktop(() =>
+    {
+        CheckPreviewSize(maxDimension);
+        if (!Path.IsPathFullyQualified(path))
+            throw new McpException("Enter a full path to a local image file.");
+
+        var capture = Images.Import(path, CurrentStore());
+        return DescribeImage(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture),
+            includePreview, maxDimension);
+    }, cancellationToken);
+
     [McpServerTool(Name = "list_screenshots", ReadOnly = true)]
     [Description("List saved screenshot IDs, newest first. Use nextCursor as before to continue.")]
     public Task<CallToolResult> ListScreenshots(int limit = 20,
@@ -196,7 +210,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         var index = ScreenshotEdits.PresetIndex(preset);
         if (!AnnotationPresetStore.IsEditable(index))
             throw new McpException("The first four presets are fixed. Choose a preset between 5 and 12.");
-        var updated = style.Apply(_presets.Get(kind, index));
+        var updated = style.Apply(_presets.Get(kind, index), kind);
         _presets.Save(kind, index, updated);
         return McpHost.Result(DescribePreset(kind, index, updated));
     }, cancellationToken);
@@ -220,10 +234,20 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
     [Description("Open the saved screenshot in the SnipNation editor for manual review in the current Windows session.")]
     public Task<CallToolResult> OpenEditor(string id, CancellationToken cancellationToken) => OnDesktop(() =>
     {
-        var capture = Find(id);
+        ShowEditor(Find(id));
+        return McpHost.Result(new { Id = id, Opened = true });
+    }, cancellationToken);
+
+    private void ShowEditor(CaptureFile capture)
+    {
         if (!_editors.TryGetValue(capture, out var editor))
         {
             editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
+            editor.OpenImageRequested += async () =>
+            {
+                if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)
+                    ShowEditor(imported);
+            };
             _editors.Add(capture, editor);
             editor.Closed += (_, _) => _editors.Remove(capture);
             editor.Show();
@@ -231,8 +255,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         if (editor.WindowState == WindowState.Minimized)
             editor.WindowState = WindowState.Normal;
         editor.Activate();
-        return McpHost.Result(new { Id = id, Opened = true });
-    }, cancellationToken);
+    }
 
     private async Task<PixelRect?> SelectArea(DesktopSnapshot snapshot, CancellationToken cancellationToken)
     {

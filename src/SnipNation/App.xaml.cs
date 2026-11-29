@@ -32,7 +32,8 @@ public partial class App : Application
     private Stream? _iconStream;
     private Task? _captureTask;
     private CaptureSession? _session;
-    private bool _settingsOpen;
+    private int _historyRequest;
+    private bool _dialogOpen;
     private bool _exiting;
 
     internal bool McpMode { get; init; }
@@ -48,8 +49,10 @@ public partial class App : Application
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
         _gallery = new GalleryWindow();
         _gallery.CaptureRequested += StartCapture;
+        _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
         _gallery.SettingsRequested += ShowSettings;
         _gallery.UpdateCheckRequested += CheckForUpdates;
+        _gallery.UpdateRestartRequested += () => _ = ExitAsync(restartForUpdate: true);
         _gallery.EditRequested += capture => _ = EditAsync(capture);
         _gallery.CopyRequested += capture => _ = CopyAsync(capture);
 
@@ -58,8 +61,9 @@ public partial class App : Application
         CreateTray();
         RegisterPreferredShortcut();
         _ = LoadHistoryAsync();
-        _gallery.SetUpdateState(_updates.IsInstalled ? UpdateState.Checking : UpdateState.Unavailable);
-        if (_updates.IsInstalled)
+        var canUpdate = _updates.CanInstallUpdates;
+        _gallery.SetUpdateState(canUpdate ? UpdateState.Checking : UpdateState.Unavailable);
+        if (canUpdate)
         {
             var token = _stopping.Token;
             _ = Task.Run(() => _updates.RunAsync(UpdateStatusChanged, token), token);
@@ -129,7 +133,7 @@ public partial class App : Application
         };
         _tray.MouseClick += (_, args) =>
         {
-            if (args.Button != Forms.MouseButtons.Left || _exiting || _settingsOpen ||
+            if (args.Button != Forms.MouseButtons.Left || _exiting || _dialogOpen ||
                 _captureTask is { IsCompleted: false })
                 return;
             if (_gallery.IsActive)
@@ -144,14 +148,14 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _settingsOpen || _captureTask is { IsCompleted: false })
+        if (_exiting || _dialogOpen || _captureTask is { IsCompleted: false })
             return;
 
         SelectCaptureFolder(UserSettings.CaptureFolder);
         var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel, RegisterPrintScreen);
         var returnToGallery = _gallery.IsVisible;
         _gallery.Hide();
-        _settingsOpen = true;
+        _dialogOpen = true;
         try
         {
             if (settings.ShowDialog() != true)
@@ -171,13 +175,13 @@ public partial class App : Application
             {
                 ClearReadyUpdate();
                 _updates.SelectChannel(channel);
-                if (_updates.IsInstalled)
+                if (_updates.CanInstallUpdates)
                     _gallery.SetUpdateState(UpdateState.Checking);
             }
         }
         finally
         {
-            _settingsOpen = false;
+            _dialogOpen = false;
             if (returnToGallery && !_exiting)
                 _gallery.Present(activate: true, _gallery.PreviousForeground);
         }
@@ -185,7 +189,7 @@ public partial class App : Application
 
     private void CheckForUpdates()
     {
-        if (!_updates.IsInstalled || _exiting)
+        if (!_updates.CanInstallUpdates || _exiting)
             return;
 
         _gallery.SetUpdateState(UpdateState.Checking);
@@ -199,15 +203,15 @@ public partial class App : Application
             if (_stopping.IsCancellationRequested || channel != _updates.Channel)
                 return;
 
-            _gallery.SetUpdateState(state);
             if (state == UpdateState.UpToDate)
                 ClearReadyUpdate();
-            if (package is null || _readyUpdate?.Version == package.Version)
-                return;
-
-            _readyUpdate = package;
-            _restartUpdateItem.Available = true;
-            ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
+            if (package is not null && _readyUpdate?.Version != package.Version)
+            {
+                _readyUpdate = package;
+                _restartUpdateItem.Available = true;
+                ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
+            }
+            _gallery.SetUpdateState(_readyUpdate is null ? state : UpdateState.Available);
         });
     }
 
@@ -277,7 +281,7 @@ public partial class App : Application
 
     private void StartCapture()
     {
-        if (!_exiting && !_settingsOpen && _captureTask is not { IsCompleted: false })
+        if (!_exiting && !_dialogOpen && _captureTask is not { IsCompleted: false })
         {
             SelectCaptureFolder(UserSettings.CaptureFolder);
             _captureTask = CaptureAsync();
@@ -328,8 +332,8 @@ public partial class App : Application
             string? status = null;
             try
             {
-                var capture = await Task.Run(() => store.SaveCapture(stream => Images.SavePng(image, stream)));
-                _gallery.AddOrUpdate(capture, await Task.Run(() => ReadPreview(capture)));
+                await Task.Run(() => store.SaveCapture(stream => Images.SavePng(image, stream)));
+                await LoadHistoryAsync();
             }
             catch (Exception error) when (Images.IsFileError(error))
             {
@@ -369,25 +373,32 @@ public partial class App : Application
     private async Task LoadHistoryAsync(bool replace = false)
     {
         var store = _store;
+        var request = ++_historyRequest;
         try
         {
-            var captures = await Task.Run(() => store.Recent(GalleryWindow.HistoryLimit));
+            var (total, captures) = await Task.Run(() => store.ReadHistory(GalleryWindow.HistoryLimit));
+            if (!IsCurrent())
+                return;
+
+            _gallery.SetHistory(total, captures);
             foreach (var capture in captures)
             {
-                if (_exiting || store != _store)
-                    return;
+                if (!replace && _gallery.HasCapture(capture))
+                    continue;
                 var preview = await Task.Run(() => ReadPreview(capture));
-                if (_exiting || store != _store)
+                if (!IsCurrent())
                     return;
                 _gallery.AddOrUpdate(capture, preview, replace);
             }
         }
         catch (Exception error) when (Images.IsFileError(error))
         {
-            if (!_exiting && store == _store)
+            if (IsCurrent())
                 _gallery.ShowStatus("Could not load the screenshots.");
             Trace.TraceWarning("Gallery: {0}", error.Message);
         }
+
+        bool IsCurrent() => !_exiting && store == _store && request == _historyRequest;
     }
 
     private static ImageSource? ReadPreview(CaptureFile capture)
@@ -400,6 +411,27 @@ public partial class App : Application
         {
             Trace.TraceWarning("Thumbnail: {0}", error.Message);
             return null;
+        }
+    }
+
+    private async Task OpenImageAsync(Window owner)
+    {
+        if (_exiting || _dialogOpen || _captureTask is { IsCompleted: false })
+            return;
+
+        _dialogOpen = true;
+        try
+        {
+            SelectCaptureFolder(UserSettings.CaptureFolder);
+            if (await Images.ImportFromDialogAsync(owner, _store) is { } capture)
+            {
+                _ = LoadHistoryAsync();
+                await EditAsync(capture);
+            }
+        }
+        finally
+        {
+            _dialogOpen = false;
         }
     }
 
@@ -423,6 +455,7 @@ public partial class App : Application
                 return;
 
             var editor = new EditorWindow(capture, document.Image, document.Saved, _presets);
+            editor.OpenImageRequested += () => _ = OpenImageAsync(editor);
             var captureFolder = Path.GetDirectoryName(capture.DirectoryPath);
             editor.Saved += () =>
             {
@@ -480,6 +513,7 @@ public partial class App : Application
             Trace.TraceWarning("Restart to update: {0}", error.Message);
         }
         ClearReadyUpdate();
+        _gallery.SetUpdateState(_updates.CanInstallUpdates ? UpdateState.Failed : UpdateState.Unavailable);
         _updates.RequestCheck();
         ShowTrayStatus("Could not restart to update.");
         return false;
@@ -487,7 +521,7 @@ public partial class App : Application
 
     private async Task ExitAsync(bool restartForUpdate = false)
     {
-        if (_exiting || _settingsOpen || (restartForUpdate && _readyUpdate is null))
+        if (_exiting || _dialogOpen || (restartForUpdate && _readyUpdate is null))
             return;
 
         _exiting = true;

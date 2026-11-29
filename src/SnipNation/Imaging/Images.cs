@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -6,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using SnipNation.Core;
 
 namespace SnipNation.Imaging;
@@ -14,7 +14,6 @@ internal static class Images
 {
     private static readonly SemaphoreSlim ClipboardGate = new(1, 1);
     private static readonly ConditionalWeakTable<byte[], BitmapSource?> PastedBitmaps = new();
-    private static readonly ConditionalWeakTable<BitmapSource, ConcurrentDictionary<(int Width, int Height), BitmapSource>> FilterSamples = new();
 
     internal static BitmapSource Read(string path, int decodeWidth = 0)
     {
@@ -27,6 +26,35 @@ internal static class Images
         bitmap.EndInit();
         bitmap.Freeze();
         return bitmap;
+    }
+
+    internal static CaptureFile Import(string path, CaptureStore store)
+    {
+        var image = Read(path);
+        return store.SaveCapture(stream => SavePng(image, stream));
+    }
+
+    internal static async Task<CaptureFile?> ImportFromDialogAsync(Window owner, CaptureStore store)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open image",
+            Filter = "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.avif|All files|*.*"
+        };
+        if (dialog.ShowDialog(owner) != true)
+            return null;
+
+        try
+        {
+            return await Task.Run(() => Import(dialog.FileName, store));
+        }
+        catch (Exception error) when (IsFileError(error) || error is ArgumentException)
+        {
+            Trace.TraceWarning("Open image: {0}", error.Message);
+            if (owner.IsVisible)
+                MessageBox.Show(owner, "Could not open the image.", "SnipNation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
     }
 
     internal static BitmapSource? ReadClipboardImage()
@@ -66,9 +94,9 @@ internal static class Images
         try
         {
             var edits = CaptureStore.LoadEdits(capture);
-            if (edits.Crop is { } crop)
+            if (edits.Crop is not null || edits.Annotations.Any(UsesImageFilter))
             {
-                var cropped = Crop(Read(capture.OriginalPath), crop);
+                var cropped = Crop(Read(capture.OriginalPath), edits.Crop);
                 var scale = Math.Min(1, (double)thumbnailSize / Math.Max(cropped.PixelWidth, cropped.PixelHeight));
                 return Render(cropped, edits.Annotations, scale);
             }
@@ -133,13 +161,16 @@ internal static class Images
         context.DrawImage(image, bounds);
         // Filters sample the screenshot. Draw them below covers and other annotations.
         foreach (var annotation in annotations)
-            if (annotation is { Kind: AnnotationKind.Obscure, Filter: not ObscureFilter.Cover })
+            if (UsesImageFilter(annotation))
                 DrawFilteredRegion(context, image, bounds, annotation);
         foreach (var annotation in annotations)
-            if (annotation is not { Kind: AnnotationKind.Obscure, Filter: not ObscureFilter.Cover })
+            if (!UsesImageFilter(annotation))
                 context.DrawDrawing(AnnotationGraphics.Create(annotation));
         context.Pop();
     }
+
+    private static bool UsesImageFilter(Annotation annotation) =>
+        annotation is { Kind: AnnotationKind.Obscure, Filter: not ObscureFilter.Cover };
 
     private static void DrawFilteredRegion(DrawingContext context, BitmapSource image, Rect bounds, Annotation annotation)
     {
@@ -149,19 +180,9 @@ internal static class Images
         {
             Transform = new MatrixTransform(AnnotationGraphics.Placement(annotation))
         };
-        var block = Math.Clamp(annotation.Size, 4, 128);
-        var width = Math.Clamp((int)Math.Ceiling(bounds.Width / block), 1, image.PixelWidth);
-        var height = Math.Clamp((int)Math.Ceiling(bounds.Height / block), 1, image.PixelHeight);
-        var sampled = FilterSamples.GetOrCreateValue(image).GetOrAdd((width, height), size =>
-        {
-            var bitmap = new TransformedBitmap(image,
-                new ScaleTransform((double)size.Width / image.PixelWidth, (double)size.Height / image.PixelHeight));
-            bitmap.Freeze();
-            return bitmap;
-        });
+        var sampled = ObscureEffects.Apply(image, annotation.Filter, ObscureEffects.Strength(annotation.Size));
         var effect = new DrawingGroup { ClipGeometry = mask };
-        RenderOptions.SetBitmapScalingMode(effect, annotation.Filter == ObscureFilter.Pixelate
-            ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
+        RenderOptions.SetBitmapScalingMode(effect, BitmapScalingMode.Linear);
         using (var drawing = effect.Open())
             drawing.DrawImage(sampled, bounds);
         context.DrawDrawing(effect);

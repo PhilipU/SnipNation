@@ -3,6 +3,7 @@ using System.Globalization;
 using ModelContextProtocol;
 using SnipNation.Core;
 using SnipNation.Editor;
+using SnipNation.Imaging;
 
 namespace SnipNation.Mcp;
 
@@ -15,9 +16,19 @@ internal enum EditAction
     Reset
 }
 
+internal enum ObscureEffect
+{
+    Blur = (int)ObscureFilter.Blur,
+    Pixelate = (int)ObscureFilter.Pixelate,
+    GaussianBlur = (int)ObscureFilter.GaussianBlur,
+    BoxBlur = (int)ObscureFilter.BoxBlur,
+    HorizontalBlur = (int)ObscureFilter.HorizontalBlur,
+    VerticalBlur = (int)ObscureFilter.VerticalBlur
+}
+
 internal sealed record StylePatch(
     [property: Description("Color as #RRGGBB or #AARRGGBB. Alpha is optional.")] string? Color = null,
-    [property: Description("Stroke width, text size, or marker diameter in image pixels.")] double? Size = null,
+    [property: Description("Stroke width, text size, marker diameter, or obscure strength in image pixels. Obscure accepts whole pixels from 1 through 128.")] double? Size = null,
     StrokePattern? Pattern = null,
     ArrowheadStyle? Arrowhead = null,
     bool? Bold = null,
@@ -26,17 +37,28 @@ internal sealed record StylePatch(
     FrameShape? Frame = null,
     NumberShape? Marker = null,
     ConnectorStyle? Connector = null,
-    [property: Description("For an obscure region: cover, blur, or pixelate.")] ObscureFilter? Filter = null)
+    [property: Description("Blur or pixelation method for an obscure region.")] ObscureEffect? Filter = null)
 {
-    internal AnnotationStyle Apply(AnnotationStyle style)
+    internal AnnotationStyle Apply(AnnotationStyle style, AnnotationKind kind)
     {
-        if (Size is { } size && (!double.IsFinite(size) || size <= 0 || size > 512))
+        var filter = Filter is { } effect ? (ObscureFilter)effect : style.Filter;
+        var size = Size ?? style.Size;
+        if (kind == AnnotationKind.Obscure)
+        {
+            if (Color is not null || (Filter.HasValue && !Enum.IsDefined(Filter.Value)))
+                throw new McpException("Choose a blur or pixelation filter for the obscure region.");
+            if (Size.HasValue && (filter == ObscureFilter.Cover || size != ObscureEffects.Strength(size)))
+                throw new McpException($"Choose a filter and a whole-pixel strength from 1 to {ObscureEffects.MaxStrength}.");
+            if (filter != ObscureFilter.Cover)
+                size = ObscureEffects.Strength(size);
+        }
+        else if (Size.HasValue && (!double.IsFinite(size) || size <= 0 || size > 512))
             throw new McpException("Style size must be greater than zero and at most 512 pixels.");
 
         return style with
         {
             Argb = Color is null ? style.Argb : ReadColor(Color, style.Argb),
-            Size = Size ?? style.Size,
+            Size = size,
             Pattern = Pattern ?? style.Pattern,
             Arrowhead = Arrowhead ?? style.Arrowhead,
             Bold = Bold ?? style.Bold,
@@ -45,7 +67,7 @@ internal sealed record StylePatch(
             Frame = Frame ?? style.Frame,
             Marker = Marker ?? style.Marker,
             Connector = Connector ?? style.Connector,
-            Filter = Filter ?? style.Filter
+            Filter = filter
         };
     }
 
@@ -156,7 +178,7 @@ internal static class ScreenshotEdits
         var defaultPreset = AnnotationPresetStore.IndexAt(0);
         var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? defaultPreset : previous.PresetIndex;
         var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? defaultPreset);
-        style = patch.Style?.Apply(style) ?? style;
+        style = patch.Style?.Apply(style, kind) ?? style;
         var text = patch.Text ?? previous?.Text ?? "";
         var number = kind == AnnotationKind.Number ? patch.Number ?? previous?.Number ?? nextNumber : 0;
         if (kind == AnnotationKind.Text && string.IsNullOrWhiteSpace(text))

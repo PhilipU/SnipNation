@@ -30,6 +30,9 @@
   <symbol id="size" viewBox="0 0 24 24">
     <path d="M9 5 H15 M6 12 H18 M3 19 H21"/>
   </symbol>
+  <symbol id="open-image" viewBox="0 0 24 24">
+    <path d="M3 19 V5 H9 L12 8 H19 V11 M3 19 L7 11 H21 L17 19 Z"/>
+  </symbol>
   <symbol id="crop" viewBox="0 0 24 24">
     <path d="M7 3 V17 H21 M3 7 H17 V21"/>
   </symbol>

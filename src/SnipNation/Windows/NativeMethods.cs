@@ -81,6 +81,9 @@ internal static class NativeMethods
     internal static extern bool GetCursorPos(out NativePoint point);
 
     [DllImport("user32.dll")]
+    internal static extern uint GetDoubleClickTime();
+
+    [DllImport("user32.dll")]
     internal static extern nint GetForegroundWindow();
 
     [DllImport("user32.dll")]

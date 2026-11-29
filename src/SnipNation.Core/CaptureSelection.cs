@@ -38,16 +38,14 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
         Move(point);
     }
 
-    public PixelRect? Release(PixelPoint point)
+    public (PixelRect? Region, bool Clicked) Release(PixelPoint point)
     {
         if (_anchor is null)
-            return null;
+            return default;
 
         Move(point);
-        _anchor = null;
-        var result = Confirm();
-        _region = null;
-        _dragging = false;
+        var result = (_region, !_dragging);
+        CancelPress();
         return result;
     }
 
