@@ -12,7 +12,8 @@ public enum AnnotationKind
     Frame,
     Number,
     Image,
-    Obscure
+    Obscure,
+    Control
 }
 
 public readonly record struct ImagePoint(double X, double Y);
@@ -81,6 +82,27 @@ public enum ObscureFilter
     VerticalBlur
 }
 
+public enum ControlShape
+{
+    Button,
+    DropDown,
+    TextBox,
+    Label,
+    CheckBox,
+    RadioButton,
+    ToggleSwitch,
+    Slider,
+    ProgressBar,
+    ListBox,
+    Tabs,
+    Dialog
+}
+
+public sealed record ControlStyle(ControlShape Shape, bool Checked = false, int Percent = 60)
+{
+    internal bool IsValid => Enum.IsDefined(Shape) && Percent is >= 0 and <= 100;
+}
+
 public readonly record struct AnnotationTransform(double M11, double M12, double M21, double M22, double X, double Y)
 {
     internal bool IsValid => double.IsFinite(M11) && double.IsFinite(M12) && double.IsFinite(M21) &&
@@ -91,16 +113,18 @@ public sealed record AnnotationStyle(uint Argb, double Size, StrokePattern Patte
     ArrowheadStyle Arrowhead = ArrowheadStyle.Filled, bool Bold = false,
     AnnotationFont Font = AnnotationFont.SansSerif, bool Outline = false, FrameShape Frame = FrameShape.Rectangle,
     NumberShape Marker = NumberShape.Circle, ConnectorStyle Connector = ConnectorStyle.Straight,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null)
 {
-    internal bool IsValid => double.IsFinite(Size) && Size > 0 && Enum.IsDefined(Pattern) &&
+    internal bool IsValidFor(AnnotationKind kind) => double.IsFinite(Size) && Size > 0 && Enum.IsDefined(Pattern) &&
         Enum.IsDefined(Arrowhead) && Enum.IsDefined(Font) && Enum.IsDefined(Frame) &&
-        Enum.IsDefined(Marker) && Enum.IsDefined(Connector) && Enum.IsDefined(Filter);
+        Enum.IsDefined(Marker) && Enum.IsDefined(Connector) && Enum.IsDefined(Filter) &&
+        (kind == AnnotationKind.Control ? Control is { IsValid: true } : Control is null);
 
     public Annotation CreateAnnotation(AnnotationKind kind, ImagePoint[] points, int? presetIndex = null, string text = "",
         int number = 0) =>
         new(kind, points, Argb, Size, text, Pattern, Arrowhead, Bold, presetIndex, Font, Outline, Frame, Marker, Connector,
-            number, Filter: Filter);
+            number, Filter: Filter, Control: Control);
 }
 
 public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint Argb, double Size, string Text = "",
@@ -110,9 +134,10 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     ConnectorStyle Connector = ConnectorStyle.Straight, int Number = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PastedImage? Image = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AnnotationTransform? Transform = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null)
 {
-    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter);
+    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter, Control);
 
     public Annotation Offset(double x, double y) => Transform is { } matrix
         ? this with { Transform = matrix with { X = matrix.X + x, Y = matrix.Y + y } }

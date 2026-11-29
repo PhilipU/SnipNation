@@ -27,6 +27,8 @@ Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/l
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 
+Choose **Windows controls**, pick a preset, and click or drag to place it. In **Select** mode, double-click a control to edit its text or state.
+
 Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Shift** to keep its proportions. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
 
 In the gallery footer, open **Settings** to choose a screenshot folder, select **Stable** or **Beta**, or register **Print Screen** again. SnipNation checks for updates at launch and every five minutes. It applies prepared updates on the next start. Click the checkmark in the gallery to restart and apply an update immediately.
@@ -57,6 +59,12 @@ In the gallery footer, open **Settings** to choose a screenshot folder, select *
 ![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-text.png)
 
 ![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-inline-text.png)
+
+**Windows controls**
+
+![A gray dialog with a text box, check box, and open drop-down over a sample document in the editor](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-controls.png)
+
+![Twelve gray presets for buttons, drop-downs, text fields, labels, selection controls, and dialogs](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-controls.png)
 
 **Crop**
 

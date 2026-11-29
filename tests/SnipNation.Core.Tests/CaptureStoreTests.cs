@@ -77,6 +77,26 @@ public sealed class CaptureStoreTests : IDisposable
     }
 
     [Fact]
+    public void ControlsKeepTheirTextAndStyleWhenSavedOrCropped()
+    {
+        var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));
+        var style = new AnnotationStyle(0xFF242424, 13, Control: new ControlStyle(ControlShape.DropDown));
+        var control = style.CreateAnnotation(AnnotationKind.Control, [new(60, 40), new(238, 132)], 0, "PNG\nPNG\nJPEG");
+        CaptureStore.SaveEdits(capture, new CaptureEdits([control]).CropTo(new PixelRect(12, 10, 300, 220)));
+
+        var restored = Assert.Single(CaptureStore.LoadEdits(capture).Annotations);
+        Assert.Equal(new ImagePoint[] { new(48, 30), new(226, 122) }, restored.Points);
+        Assert.Equal(control, restored with { Points = control.Points });
+        Assert.False(CaptureStore.IsValidAnnotation(control with { Control = null }));
+        Assert.False(CaptureStore.IsValidAnnotation(control with { Points = [new(0, 0), new(0, 30)] }));
+        Assert.False(CaptureStore.IsValidAnnotation(control with { Control = style.Control! with { Percent = 101 } }));
+
+        var presets = new AnnotationPresetStore(_root);
+        presets.Save(AnnotationKind.Control, 0, style);
+        Assert.Equal(style, presets.Load(AnnotationKind.Control, 0));
+    }
+
+    [Fact]
     public void ConnectedNumbersKeepTheirTargetAndSequenceAfterCropping()
     {
         var capture = new CaptureStore(_root).SaveCapture(stream => stream.Write("original"u8));

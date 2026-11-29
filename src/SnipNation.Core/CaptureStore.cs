@@ -33,7 +33,8 @@ public sealed class CaptureStore(string root)
             new JsonStringEnumConverter<FrameShape>(),
             new JsonStringEnumConverter<NumberShape>(),
             new JsonStringEnumConverter<ConnectorStyle>(),
-            new JsonStringEnumConverter<ObscureFilter>()
+            new JsonStringEnumConverter<ObscureFilter>(),
+            new JsonStringEnumConverter<ControlShape>()
         }
     };
 
@@ -162,7 +163,7 @@ public sealed class CaptureStore(string root)
     public static bool IsValidAnnotation(Annotation? annotation)
     {
         if (annotation is null || annotation.Points is null || annotation.Text is null ||
-            !annotation.Style.IsValid || annotation.PresetIndex is < 0 or >= AnnotationPresetStore.SlotCount ||
+            !annotation.Style.IsValidFor(annotation.Kind) || annotation.PresetIndex is < 0 or >= AnnotationPresetStore.SlotCount ||
             (annotation.Image is not null && annotation.Kind != AnnotationKind.Image) ||
             annotation.Transform is { IsValid: false } ||
             annotation.Points.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)))
@@ -174,6 +175,8 @@ public sealed class CaptureStore(string root)
                 annotation.Points.Length == 2,
             AnnotationKind.Freehand => annotation.Points.Length >= 2,
             AnnotationKind.Text => annotation.Points.Length == 1,
+            AnnotationKind.Control => annotation.Points is [var a, var b] &&
+                Math.Abs(b.X - a.X) is >= 1 and <= int.MaxValue && Math.Abs(b.Y - a.Y) is >= 1 and <= int.MaxValue,
             AnnotationKind.Number => (annotation.Points.Length is 1 or 2) && annotation.Number > 0,
             AnnotationKind.Image => annotation.Points is [var center] && annotation.PresetIndex is null &&
                 center.X is >= int.MinValue and <= int.MaxValue && center.Y is >= int.MinValue and <= int.MaxValue &&

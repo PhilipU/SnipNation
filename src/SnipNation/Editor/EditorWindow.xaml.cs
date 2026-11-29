@@ -153,11 +153,18 @@ public partial class EditorWindow : Window
             if (_selected < 0)
                 return;
             _movingNumberTarget = _elementHandle is null && IsNumberTarget(Annotations[_selected], cursor);
-            if (_elementHandle is null && e.ClickCount == 2 && Annotations[_selected].Kind == AnnotationKind.Text)
+            if (_elementHandle is null && e.ClickCount == 2)
             {
-                StartInlineText(Annotations[_selected], _selected);
-                e.Handled = true;
-                return;
+                var annotation = Annotations[_selected];
+                if (annotation.Kind is AnnotationKind.Text or AnnotationKind.Control)
+                {
+                    e.Handled = true;
+                    if (annotation.Kind == AnnotationKind.Text)
+                        StartInlineText(annotation, _selected);
+                    else
+                        EditSelectedStyle();
+                    return;
+                }
             }
         }
 
@@ -175,8 +182,9 @@ public partial class EditorWindow : Window
                 _gestureStyle = _tool is { } kind ? _presets.Get(kind, _activePreset) : null;
                 _stroke.Add(point);
                 if (_tool == AnnotationKind.Number)
-                {
                     _gestureNumber = _edits.NextNumber;
+                if (_tool is AnnotationKind.Number or AnnotationKind.Control)
+                {
                     UpdateGesture(point);
                 }
             }
@@ -249,6 +257,25 @@ public partial class EditorWindow : Window
             var minimumConnector = Math.Max(4 / _scale.ScaleX, style.Size / 2 + 4);
             ImagePoint[] points = dx * dx + dy * dy >= minimumConnector * minimumConnector ? [start, point] : [start];
             _preview = style.CreateAnnotation(kind, points, _activePreset, number: _gestureNumber);
+        }
+        else if (_gestureStyle is { Control: { } control } controlStyle)
+        {
+            var defaults = AnnotationGraphics.ControlDefaults(control.Shape);
+            var threshold = Math.Max(1, 4 / _scale.ScaleX);
+            ImagePoint[] points;
+            if (Math.Abs(dx) >= threshold && Math.Abs(dy) >= threshold)
+            {
+                points = [start, point];
+            }
+            else
+            {
+                var width = Math.Min(defaults.Size.Width, _image.PixelWidth);
+                var height = Math.Min(defaults.Size.Height, _image.PixelHeight);
+                var x = Math.Min(start.X, _image.PixelWidth - width);
+                var y = Math.Min(start.Y, _image.PixelHeight - height);
+                points = [new(x, y), new(x + width, y + height)];
+            }
+            _preview = controlStyle.CreateAnnotation(kind, points, _activePreset, defaults.Text);
         }
         else if (kind == AnnotationKind.Freehand)
         {

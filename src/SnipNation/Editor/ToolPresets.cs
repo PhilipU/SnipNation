@@ -27,6 +27,9 @@ internal sealed class ToolPresets(string directory)
         new(Black, 2, Filter: ObscureFilter.GaussianBlur), new(Black, 4, Filter: ObscureFilter.BoxBlur),
         new(Black, 2, Filter: ObscureFilter.Pixelate), new(Black, 3, Filter: ObscureFilter.Pixelate)
     ];
+    private static readonly AnnotationStyle[] ControlStyles = Enum.GetValues<ControlShape>()
+        .Select(shape => new AnnotationStyle(0xFF242424, 13, Control: new(shape, AnnotationGraphics.ControlHasCheck(shape))))
+        .ToArray();
 
     private static readonly Lazy<StyleColor[]> Colors = new(() =>
     [
@@ -123,6 +126,7 @@ internal sealed class ToolPresets(string directory)
             new(Cyan, 30, Marker: NumberShape.Pill, Connector: ConnectorStyle.Arrow),
             new(Pink, 28, Connector: ConnectorStyle.Elbow)
         ],
+        [AnnotationKind.Control] = ControlStyles[4..],
         [AnnotationKind.Obscure] =
         [
             new(Black, 6, Filter: ObscureFilter.Blur), new(Black, 16, Filter: ObscureFilter.Blur),
@@ -149,6 +153,8 @@ internal sealed class ToolPresets(string directory)
             var position = AnnotationPresetStore.PositionOf(index);
             if (kind == AnnotationKind.Obscure)
                 return FixedObscureStyles[position];
+            if (kind == AnnotationKind.Control)
+                return ControlStyles[position];
             var color = BasicColors[position];
             return kind switch
             {
@@ -228,6 +234,9 @@ internal sealed class ToolPresets(string directory)
 
     internal static string Describe(AnnotationKind kind, int index, AnnotationStyle style)
     {
+        if (style.Control is { } control)
+            return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {AnnotationGraphics.ControlDefaults(control.Shape).Name}";
+
         var color = Palette.FirstOrDefault(option => option.Argb == (style.Argb | 0xFF000000))?.Name ?? "Custom color";
         var size = FormattableString.Invariant($"{style.Size} px");
         var details = kind switch
