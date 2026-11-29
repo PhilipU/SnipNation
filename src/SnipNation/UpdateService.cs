@@ -23,7 +23,7 @@ internal enum UpdateState
 
 internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? preferred)
 {
-    internal const string Repository = "https://github.com/PhilipU/SnipNation";
+    internal const string Repository = "https://github.com/philipthamm/SnipNation";
     private const string StableFeed = "win";
     private const string BetaFeed = "beta";
     private readonly SemaphoreSlim _checkRequested = new(0, 1);

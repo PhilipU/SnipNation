@@ -6,18 +6,18 @@
   <img alt="SnipNation — Capture. Edit. Share." src="assets/branding/readme-banner-dark.svg" width="100%">
 </picture>
 
-[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAA3QAAAN0BcFOiBwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAIoSURBVFiF7Zc9a1RBFIafM3f27mYhMSYkFjGGvbnZVP4DGwsbCzEpRLC1FUV/gZWFkCYIFgHTp/MXCFpaqqRIYJuAX0EJko/de89roZGIxLgha5p9qzkMZ94Hzhlmjkmi15pbbg3X2sxiagJN8KawWYxzdlIAVxfXqsM1cmFNsKbELMZPQ8YOSdvrCuDywxdxbKIxuXJ7qnV9cfVK2ek8qg/WP4E1gSkgdMm9+wfA/JPV0TRNMzNlLssCasgsQ2TAJBCtDI2d7W/3O53izuDIUJeev2kvXlt48zKtpZ1YiSNAI03TIQDJMEAY9LBNYtHuXEqrld45HKFua9YH6AP0AfoAJy3FmKZLKLTM7L2Qy+UWkAgeXC6Ti+DB8P39M2Fzo6wMPMXSLwr2Gqk0SSLxxOQq5W5y2Y/YzV2FPCRRbvKkkMvcCZWdGIx3Jv9opW/aPlcJ4ACYDqyBMiRCUFSKz6b41sqw4Sbffy4KGYRfJ1HKQAkEcAEyymBAIACxvddeiGnEDyT9TYaz5aMN7W7fa++171YHasevo9g9fq77SfSPnXYTnvot6AP0AfoAxFiJ62ZWAOPA2f8O8PzBxXw/mFtuDVfbRWYhydw9M7NMkBlkwAXgxP/v/zya3VghSTZbkx7KxjBfX33Yqc97WT6uD9a3gGmgdgz/7mbDw2RgN5+tn/cOeQjMyEMuU25iBmMaGOgpwFFwt5bWJkrIXcmMoVwwY5AD498BE4v5SmUiezYAAAAASUVORK5CYII=&logoColor=white)](https://github.com/PhilipU/SnipNation/releases)
+[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAA3QAAAN0BcFOiBwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAIoSURBVFiF7Zc9a1RBFIafM3f27mYhMSYkFjGGvbnZVP4DGwsbCzEpRLC1FUV/gZWFkCYIFgHTp/MXCFpaqqRIYJuAX0EJko/de89roZGIxLgha5p9qzkMZ94Hzhlmjkmi15pbbg3X2sxiagJN8KawWYxzdlIAVxfXqsM1cmFNsKbELMZPQ8YOSdvrCuDywxdxbKIxuXJ7qnV9cfVK2ek8qg/WP4E1gSkgdMm9+wfA/JPV0TRNMzNlLssCasgsQ2TAJBCtDI2d7W/3O53izuDIUJeev2kvXlt48zKtpZ1YiSNAI03TIQDJMEAY9LBNYtHuXEqrld45HKFua9YH6AP0AfoAJy3FmKZLKLTM7L2Qy+UWkAgeXC6Ti+DB8P39M2Fzo6wMPMXSLwr2Gqk0SSLxxOQq5W5y2Y/YzV2FPCRRbvKkkMvcCZWdGIx3Jv9opW/aPlcJ4ACYDqyBMiRCUFSKz6b41sqw4Sbffy4KGYRfJ1HKQAkEcAEyymBAIACxvddeiGnEDyT9TYaz5aMN7W7fa++171YHasevo9g9fq77SfSPnXYTnvot6AP0AfoAxFiJ62ZWAOPA2f8O8PzBxXw/mFtuDVfbRWYhydw9M7NMkBlkwAXgxP/v/zya3VghSTZbkx7KxjBfX33Yqc97WT6uD9a3gGmgdgz/7mbDw2RgN5+tn/cOeQjMyEMuU25iBmMaGOgpwFFwt5bWJkrIXcmMoVwwY5AD498BE4v5SmUiezYAAAAASUVORK5CYII=&logoColor=white)](https://github.com/philipthamm/SnipNation/releases)
 ![.NET](https://img.shields.io/badge/.NET-5C2D91?style=flat&logo=.net&logoColor=white)
 ![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=flat=csharp&logoColor=white)
 ![WPF](https://img.shields.io/badge/UI-WPF-5C2D91?style=flat)
-[![GPL-3.0](https://img.shields.io/github/license/PhilipU/SnipNation?style=flat&label=License)](LICENSE)
-[![Build and tests](https://img.shields.io/github/actions/workflow/status/PhilipU/SnipNation/ci.yml?branch=main&style=flat&label=CI)](https://github.com/PhilipU/SnipNation/actions/workflows/ci.yml)
+[![GPL-3.0](https://img.shields.io/github/license/philipthamm/SnipNation?style=flat&label=License)](LICENSE)
+[![Build and tests](https://img.shields.io/github/actions/workflow/status/philipthamm/SnipNation/ci.yml?branch=main&style=flat&label=CI)](https://github.com/philipthamm/SnipNation/actions/workflows/ci.yml)
 
 SnipNation is a screenshot tool for Windows 11. Capture and annotate screenshots for step-by-step guides and quick explanations for your team.
 
 ## Quick start
 
-Download the [Stable installer](https://github.com/PhilipU/SnipNation/releases/latest/download/SnipNation-win-Setup.exe).
+Download the [Stable installer](https://github.com/philipthamm/SnipNation/releases/latest/download/SnipNation-win-Setup.exe).
 
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
@@ -40,57 +40,57 @@ In the gallery footer, open **Settings** to choose a screenshot folder, select *
 
 **On the Microsoft Windows 11 desktop**
 
-![SnipNation tray gallery beside a sample document on the Windows 11 desktop](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/desktop-gallery.png)
+![SnipNation tray gallery beside a sample document on the Windows 11 desktop](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/desktop-gallery.png)
 
-![SnipNation editor in a window above the Windows 11 taskbar](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/desktop-editor.png)
+![SnipNation editor in a window above the Windows 11 taskbar](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/desktop-editor.png)
 
 <p>
-  <img src="https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/capture.png" width="500" alt="SnipNation outlining a window for capture">
-  <img src="https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, the total screenshot count, and update controls">
+  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/capture.png" width="500" alt="SnipNation outlining a window for capture">
+  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, the total screenshot count, and update controls">
 </p>
 
-![SnipNation settings showing the screenshot folder, the Stable update channel, and the Print Screen registration button](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/settings.png)
+![SnipNation settings showing the screenshot folder, the Stable update channel, and the Print Screen registration button](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/settings.png)
 
 **Arrows, lines, and freehand**
 
-![Editor with the Freehand tool selected and a screenshot annotated with an arrow, a line, and a freehand outline](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-drawing.png)
+![Editor with the Freehand tool selected and a screenshot annotated with an arrow, a line, and a freehand outline](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-drawing.png)
 
 **Highlights and text**
 
-![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-text.png)
+![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-text.png)
 
-![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-inline-text.png)
+![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-inline-text.png)
 
 **Windows controls**
 
-![A gray dialog with a text box, check box, and open drop-down over a sample document in the editor](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-controls.png)
+![A gray dialog with a text box, check box, and open drop-down over a sample document in the editor](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-controls.png)
 
-![Twelve gray presets for buttons, drop-downs, text fields, labels, selection controls, and dialogs](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-controls.png)
+![Twelve gray presets for buttons, drop-downs, text fields, labels, selection controls, and dialogs](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-controls.png)
 
 **Crop**
 
-![The crop frame with eight handles, shaded margins, and the current zoom level](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-crop.png)
+![The crop frame with eight handles, shaded margins, and the current zoom level](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-crop.png)
 
 **Pasted images**
 
-![A pasted document excerpt selected in the editor with resize and rotation handles, a border, and a shadow](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/editor-pasted-image.png)
+![A pasted document excerpt selected in the editor with resize and rotation handles, a border, and a shadow](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-pasted-image.png)
 
-![Image settings with a live preview, border color and width, and shadow enabled](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/image-settings.png)
+![Image settings with a live preview, border color and width, and shadow enabled](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/image-settings.png)
 
 **Tool presets**
 
-![Twelve arrow presets with basic filled arrows in red, green, yellow, and blue along the first row](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-arrow.png)
+![Twelve arrow presets with basic filled arrows in red, green, yellow, and blue along the first row](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-arrow.png)
 
-![Highlight tool with twelve color swatches](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-highlight.png)
+![Highlight tool with twelve color swatches](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-highlight.png)
 
-![Text tool with sans serif, serif, and monospace samples, each with a plain and outlined version](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-text.png)
+![Text tool with sans serif, serif, and monospace samples, each with a plain and outlined version](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-text.png)
 
-![Frame presets with plain rectangles on the first row and rounded rectangles, circles, clouds, and ellipses below](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-frame.png)
+![Frame presets with plain rectangles on the first row and rounded rectangles, circles, clouds, and ellipses below](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-frame.png)
 
-![Numbering tool with twelve color, marker shape, and connector presets above a document with numbered steps](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-number.png)
+![Numbering tool with twelve color, marker shape, and connector presets above a document with numbered steps](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-number.png)
 
-![Twelve Obscure presets previewing strengths for blur, pixelation, and directional filters on a sample document](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/presets-obscure.png)
+![Twelve Obscure presets previewing strengths for blur, pixelation, and directional filters on a sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-obscure.png)
 
-![Annotation settings with the arrow shape dropdown open and a preview beside each option](https://raw.githubusercontent.com/PhilipU/SnipNation/readme-screenshots/tool-settings.png)
+![Annotation settings with the arrow shape dropdown open and a preview beside each option](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/tool-settings.png)
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
