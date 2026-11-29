@@ -84,10 +84,10 @@
             </Border>
 
             <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                           Background="{StaticResource PaneBrush}" ScrollChanged="ViewportChanged">
-                <Border Padding="16">
-                    <Grid x:Name="ImageLayout">
+                <Border Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
+                        MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
+                    <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Decorator x:Name="CanvasHost" />
                         <Canvas>
                             <TextBox x:Name="InlineText" Visibility="Collapsed" MinWidth="96" Padding="0" BorderThickness="0"
@@ -99,7 +99,8 @@
                                 <TextBox.Template>
                                     <ControlTemplate TargetType="TextBox">
                                         <Border Background="Transparent">
-                                            <ScrollViewer x:Name="PART_ContentHost" Padding="0" />
+                                            <ScrollViewer x:Name="PART_ContentHost" Padding="0"
+                                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" />
                                         </Border>
                                     </ControlTemplate>
                                 </TextBox.Template>

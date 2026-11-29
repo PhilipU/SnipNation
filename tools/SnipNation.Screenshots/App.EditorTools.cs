@@ -28,8 +28,13 @@ public partial class ScreenshotApp
 
         var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
         ShowForScreenshot(editor, activate: true);
-        var textPreset = AnnotationPresetStore.IndexAt(8);
-        ((RadioButton)editor.FindName("TextTool")).IsChecked = true;
+        const int textPosition = 8;
+        var textPreset = AnnotationPresetStore.IndexAt(textPosition);
+        var textTool = (RadioButton)editor.FindName("TextTool");
+        textTool.IsChecked = true;
+        textTool.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var buttons = (UniformGrid)editor.FindName("PresetButtons");
+        ((Button)buttons.Children[textPosition]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         editor.StartInlineText(presets.Get(AnnotationKind.Text, textPreset)
             .CreateAnnotation(AnnotationKind.Text, [new(63, 384)], textPreset));
         var text = (TextBox)editor.FindName("InlineText");
@@ -201,9 +206,15 @@ public partial class ScreenshotApp
 
             const uint extendedKey = 0x0001;
             const uint keyUp = 0x0002;
-            keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey, 0);
-            keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey, 0);
-            keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey | keyUp, 0);
+            var sendKeys = Task.Run(() =>
+            {
+                keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey, 0);
+                keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey, 0);
+                keybd_event((byte)NativeMethods.PrintScreen, 0, extendedKey | keyUp, 0);
+            });
+            // Leave the editor dispatcher busy longer than the Windows keyboard hook timeout.
+            Thread.Sleep(1200);
+            await sendKeys;
             await Task.Delay(250);
             if (received != 1 || competingPresses != 0)
                 throw new InvalidOperationException("Print Screen did not trigger exactly one capture ahead of the existing hotkey.");

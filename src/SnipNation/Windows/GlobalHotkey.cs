@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using static SnipNation.Windows.NativeMethods;
 
 namespace SnipNation.Windows;
@@ -17,6 +18,7 @@ internal sealed class GlobalHotkey : IDisposable
         ParentWindow = new nint(-3) // HWND_MESSAGE
     });
     private readonly KeyboardCallback _printScreen;
+    private Dispatcher? _keyboardDispatcher;
     private nint _hook;
     private bool _printHeld;
 
@@ -36,19 +38,17 @@ internal sealed class GlobalHotkey : IDisposable
 
         if (shortcut == CaptureShortcut.Print)
         {
-            const int lowLevelKeyboard = 13;
-            var hook = SetWindowsHookEx(lowLevelKeyboard, _printScreen, GetModuleHandle(null), 0);
-            if (hook == 0)
+            _keyboardDispatcher ??= StartKeyboardDispatcher();
+            if (!_keyboardDispatcher.Invoke(RegisterPrintScreen))
                 return false;
-
-            RemoveShortcut();
-            _hook = hook;
+            if (Registered == CaptureShortcut.Alternate)
+                UnregisterHotKey(_messages.Handle, (int)CaptureShortcut.Alternate);
         }
         else
         {
             if (!RegisterHotKey(_messages.Handle, (int)shortcut, NoRepeat | ControlAndShift, PrintScreen))
                 return false;
-            RemoveShortcut();
+            _keyboardDispatcher?.Invoke(RemovePrintScreen);
         }
 
         Registered = shortcut;
@@ -57,11 +57,41 @@ internal sealed class GlobalHotkey : IDisposable
 
     public void Dispose()
     {
-        RemoveShortcut();
+        if (Registered == CaptureShortcut.Alternate)
+            UnregisterHotKey(_messages.Handle, (int)CaptureShortcut.Alternate);
+        Registered = null;
+        _keyboardDispatcher?.Invoke(RemovePrintScreen);
+        _keyboardDispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
         _messages.Dispose();
     }
 
-    private void RemoveShortcut()
+    private static Dispatcher StartKeyboardDispatcher()
+    {
+        // Windows can remove a slow keyboard hook. Keep it responsive during capture and rendering.
+        var ready = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            ready.SetResult(Dispatcher.CurrentDispatcher);
+            Dispatcher.Run();
+        }) { IsBackground = true, Name = "SnipNation keyboard shortcut" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return ready.Task.GetAwaiter().GetResult();
+    }
+
+    private bool RegisterPrintScreen()
+    {
+        const int lowLevelKeyboard = 13;
+        var hook = SetWindowsHookEx(lowLevelKeyboard, _printScreen, GetModuleHandle(null), 0);
+        if (hook == 0)
+            return false;
+
+        RemovePrintScreen();
+        _hook = hook;
+        return true;
+    }
+
+    private void RemovePrintScreen()
     {
         if (_hook != 0)
         {
@@ -69,8 +99,6 @@ internal sealed class GlobalHotkey : IDisposable
             _hook = 0;
             _printHeld = false;
         }
-        if (Registered == CaptureShortcut.Alternate)
-            UnregisterHotKey(_messages.Handle, (int)CaptureShortcut.Alternate);
     }
 
     private nint HandlePrintScreen(int code, nint message, nint data)
@@ -82,7 +110,11 @@ internal sealed class GlobalHotkey : IDisposable
                 if (!_printHeld && !IsDown(0x10) && !IsDown(0x11) && !IsDown(0x12) && !IsDown(0x5B) && !IsDown(0x5C))
                 {
                     _printHeld = true;
-                    _ = _messages.Dispatcher.InvokeAsync(() => Pressed?.Invoke());
+                    _ = _messages.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (Registered == CaptureShortcut.Print)
+                            Pressed?.Invoke();
+                    });
                 }
                 if (_printHeld)
                     return 1;
