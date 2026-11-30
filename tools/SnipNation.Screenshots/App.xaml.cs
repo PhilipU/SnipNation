@@ -120,8 +120,6 @@ public partial class ScreenshotApp : Application
             await SaveDesktop(gallery, output, "desktop-gallery.png");
             document.Close();
         }
-        if (ci)
-            await VerifyGalleryDismissal(gallery);
         gallery.CloseForExit();
 
         var settings = new SettingsWindow(@"C:\Users\Alex\Pictures\SnipNation",
@@ -133,7 +131,6 @@ public partial class ScreenshotApp : Application
 
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
-        SaveLightEditor(guides, presets, output);
         SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
             .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure or AnnotationKind.Control)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
@@ -153,7 +150,9 @@ public partial class ScreenshotApp : Application
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             VerifyEditorSaveOnClose(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
+            await VerifyGalleryDismissal();
         }
+        SaveLightEditor(guides, presets, output);
     }
 
     private static async Task SaveEditor(CaptureFile capture, ToolPresets presets, AnnotationKind tool, string output,

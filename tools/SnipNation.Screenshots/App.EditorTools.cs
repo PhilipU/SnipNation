@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -245,6 +246,41 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
+    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end)
+    {
+        await MoveMouse(target, start);
+        try
+        {
+            await SendButton(UIElement.MouseDownEvent, 0x0002);
+            if (end != start)
+                await MoveMouse(target, end);
+        }
+        finally
+        {
+            await SendButton(UIElement.MouseUpEvent, 0x0004);
+        }
+
+        async Task SendButton(RoutedEvent input, uint flags)
+        {
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            MouseButtonEventHandler handler = (_, _) => received.TrySetResult();
+            target.AddHandler(input, handler, handledEventsToo: true);
+            try
+            {
+                mouse_event(flags, 0, 0, 0, 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"{input.Name} did not reach the {target.GetType().Name}.", error);
+            }
+            finally
+            {
+                target.RemoveHandler(input, handler);
+            }
+        }
+    }
+
     private static async Task MoveMouse(FrameworkElement surface, Point point)
     {
         var screen = surface.PointToScreen(point);
@@ -438,44 +474,72 @@ public partial class ScreenshotApp
         list.SelectedIndex = -1;
     }
 
-    private static async Task VerifyGalleryDismissal(GalleryWindow gallery)
+    private static async Task VerifyGalleryDismissal()
     {
         var workArea = SystemParameters.WorkArea;
         var button = new Button { Content = "Outside the gallery" };
-        var clicks = 0;
-        button.Click += (_, _) => clicks++;
+        var gallery = new GalleryWindow();
+        gallery.SetUpdateState(UpdateState.UpToDate);
         var target = new Window
         {
-            Content = button, Width = 240, Height = 100,
+            Content = button, Width = 240, Height = 100, Topmost = true,
             WindowStartupLocation = WindowStartupLocation.Manual, Left = workArea.Left + 12, Top = workArea.Top + 12
         };
-        gallery.Hide();
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
         ShowForScreenshot(target, activate: true);
         try
         {
             foreach (var activate in new[] { true, false })
             {
+                target.Activate();
                 gallery.Present(activate, new WindowInteropHelper(target).Handle);
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 if (gallery.IsActive != activate)
                     throw new InvalidOperationException("Could not set gallery activation for the outside click test.");
 
-                var footer = (TextBlock)gallery.FindName("UpdateStatus");
-                await ClickCanvas(footer, new Point(footer.ActualWidth / 2, footer.ActualHeight / 2));
-                await Task.Delay(150);
-                if (!gallery.IsVisible)
-                    throw new InvalidOperationException("An inside click hid the gallery.");
+                if (activate)
+                {
+                    var footer = (Button)gallery.FindName("CheckUpdatesButton");
+                    var point = new Point(footer.ActualWidth / 2, footer.ActualHeight / 2);
+                    await DragLeftMouse(footer, point, point);
+                    if (!gallery.IsVisible)
+                        throw new InvalidOperationException("An inside click hid the gallery.");
+                }
 
-                var beforeClick = clicks;
-                await ClickCanvas(button, new Point(button.ActualWidth / 2, button.ActualHeight / 2));
-                await Task.Delay(150);
-                if (gallery.IsVisible || clicks != beforeClick + 1)
-                    throw new InvalidOperationException("An outside click did not both dismiss the gallery and reach the target.");
+                var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                RoutedEventHandler onClick = (_, _) => clicked.TrySetResult();
+                DependencyPropertyChangedEventHandler onVisibilityChanged = (_, _) =>
+                {
+                    if (!gallery.IsVisible)
+                        dismissed.TrySetResult();
+                };
+                button.Click += onClick;
+                gallery.IsVisibleChanged += onVisibilityChanged;
+                try
+                {
+                    var point = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
+                    await DragLeftMouse(button, point, point);
+                    await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch (TimeoutException error)
+                {
+                    throw new InvalidOperationException($"The outside click did not dismiss the gallery and reach the target " +
+                        $"(initially active: {activate}, dismissed: {dismissed.Task.IsCompleted}, clicked: {clicked.Task.IsCompleted}).", error);
+                }
+                finally
+                {
+                    button.Click -= onClick;
+                    gallery.IsVisibleChanged -= onVisibilityChanged;
+                }
             }
         }
         finally
         {
+            gallery.CloseForExit();
             target.Close();
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
         }
         Console.WriteLine("Verified that outside clicks dismiss the active and passive gallery and still reach their target.");
     }
