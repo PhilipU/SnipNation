@@ -337,6 +337,7 @@ public partial class ScreenshotApp : Application
         };
         var stableInstall = new TestVelopackLocator("SnipNation", currentStable, folder,
             appDir: null, rootDir: null, updateExe: null, channel: "win");
+        VerifyAutomaticUpdateNotice(stableInstall);
         var updates = new UpdateService(stableInstall, preferred: null);
         var feeds = new SimpleFileSource(new DirectoryInfo(folder));
         var stable = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
@@ -419,6 +420,31 @@ public partial class ScreenshotApp : Application
             };
             File.WriteAllText(Path.Combine(folder, $"releases.{channel}.json"), JsonSerializer.Serialize(new { Assets = new[] { entry } }));
         }
+    }
+
+    private static void VerifyAutomaticUpdateNotice(IVelopackLocator locator)
+    {
+        const string notice = UserSettings.AutomaticUpdateFailureReported;
+        using var key = Registry.CurrentUser.CreateSubKey(@"Software\SnipNation");
+        var saved = key.GetValue(notice);
+        var savedKind = saved is null ? RegistryValueKind.None : key.GetValueKind(notice);
+        try
+        {
+            key.DeleteValue(notice, throwOnMissingValue: false);
+            var firstRun = new UpdateService(locator, preferred: null);
+            var nextRun = new UpdateService(locator, preferred: null);
+            if (!firstRun.ShouldNotifyAutomaticUpdateFailure() || firstRun.ShouldNotifyAutomaticUpdateFailure() ||
+                nextRun.ShouldNotifyAutomaticUpdateFailure())
+                throw new InvalidOperationException("The automatic update failure notice was missing or repeated.");
+        }
+        finally
+        {
+            if (saved is null)
+                key.DeleteValue(notice, throwOnMissingValue: false);
+            else
+                key.SetValue(notice, saved, savedKind);
+        }
+        Console.WriteLine("Verified that automatic update failures are reported once across launches.");
     }
 
     private static void VerifyWindowSizes()

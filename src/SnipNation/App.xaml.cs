@@ -241,7 +241,7 @@ public partial class App : Application
                 using var updateLock = UserSettings.TryLockForUpdate();
                 if (updateLock is not null)
                 {
-                    await ExitAsync(restartForUpdate: true);
+                    await ExitAsync(restartForUpdate: true, automaticUpdate: true);
                     return;
                 }
 
@@ -557,7 +557,7 @@ public partial class App : Application
         }
     }
 
-    private async Task<bool> ScheduleUpdateAsync()
+    private async Task<bool> ScheduleUpdateAsync(bool automaticUpdate)
     {
         try
         {
@@ -570,11 +570,14 @@ public partial class App : Application
         }
         ClearReadyUpdate();
         _gallery.SetUpdateState(_updates.CanInstallUpdates ? UpdateState.Failed : UpdateState.Unavailable);
-        ShowTrayStatus("Could not restart to update.");
+        if (!automaticUpdate)
+            ShowTrayStatus("Could not restart to update.");
+        else if (_updates.ShouldNotifyAutomaticUpdateFailure())
+            ShowTrayStatus("Automatic updates are unavailable.");
         return false;
     }
 
-    private async Task ExitAsync(bool restartForUpdate = false)
+    private async Task ExitAsync(bool restartForUpdate = false, bool automaticUpdate = false)
     {
         if (_exiting || _dialogOpen || (restartForUpdate && _readyUpdate is null))
             return;
@@ -592,7 +595,7 @@ public partial class App : Application
                 return;
             }
         }
-        if (restartForUpdate && !await ScheduleUpdateAsync())
+        if (restartForUpdate && !await ScheduleUpdateAsync(automaticUpdate))
         {
             _exiting = false;
             return;

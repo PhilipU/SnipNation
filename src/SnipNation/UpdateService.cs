@@ -35,12 +35,22 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     private readonly SemaphoreSlim _packageLock = new(1, 1);
     private volatile UpdateChannel _channel = ResolveChannel(locator, preferred);
     private bool _restarting;
+    private bool _reportedAutomaticUpdateFailure;
 
     internal bool IsInstalled => locator.CurrentlyInstalledVersion is not null;
     internal bool CanInstallUpdates => IsInstalled && HasInstalledUpdater();
     internal string RunningVersion => locator.CurrentlyInstalledVersion?.ToString() ?? BuildVersion;
     internal UpdateChannel Channel => _channel;
     internal bool AutomaticUpdates { get; set; } = automaticUpdates;
+
+    internal bool ShouldNotifyAutomaticUpdateFailure()
+    {
+        if (_reportedAutomaticUpdateFailure)
+            return false;
+
+        _reportedAutomaticUpdateFailure = true;
+        return UserSettings.RecordFirstAutomaticUpdateFailure();
+    }
 
     internal bool ApplyPreparedUpdateOnLaunch()
     {
