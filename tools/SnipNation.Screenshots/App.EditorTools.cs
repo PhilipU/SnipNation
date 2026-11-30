@@ -122,8 +122,11 @@ public partial class ScreenshotApp
         if (viewport.HorizontalOffset <= 0 || viewport.VerticalOffset <= 0)
             throw new InvalidOperationException("Could not scroll the editor image to test anchored zoom.");
         await MoveMouse(viewport, new Point(viewport.ViewportWidth * 0.65, viewport.ViewportHeight * 0.38));
-        var point = Mouse.GetPosition(surface);
-        var anchor = surface.PointToScreen(point);
+        if (!NativeMethods.GetCursorPos(out var cursor))
+            throw new InvalidOperationException("Could not read the pointer position for the zoom test.");
+        var anchor = new Point(cursor.X, cursor.Y);
+        var point = surface.PointFromScreen(anchor);
+        var offset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
         await TurnWheel(120);
         VerifyAnchor();
         await TurnWheel(-120);
@@ -135,8 +138,11 @@ public partial class ScreenshotApp
 
         void VerifyAnchor()
         {
-            if ((surface.PointToScreen(point) - anchor).Length > 2)
-                throw new InvalidOperationException("The image point beneath the pointer moved during mouse wheel zoom.");
+            var actual = surface.PointToScreen(point);
+            if ((actual - anchor).Length > 2)
+                throw new InvalidOperationException(
+                    $"Mouse wheel zoom moved the image point from {anchor} to {actual} at {zoom.Text}. " +
+                    $"Scroll offsets changed from {offset} to {viewport.HorizontalOffset},{viewport.VerticalOffset}.");
         }
 
         async Task TurnWheel(int delta)
@@ -153,6 +159,7 @@ public partial class ScreenshotApp
             {
                 mouse_event(0x0800, 0, 0, unchecked((uint)delta), 0);
                 await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             }
             finally
             {
