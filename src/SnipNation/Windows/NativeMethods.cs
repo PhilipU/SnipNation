@@ -81,6 +81,12 @@ internal static class NativeMethods
     internal static extern bool GetCursorPos(out NativePoint point);
 
     [DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint window, uint flags);
+
+    [DllImport("user32.dll")]
     internal static extern uint GetDoubleClickTime();
 
     [DllImport("user32.dll")]
@@ -173,6 +179,12 @@ internal static class NativeMethods
     {
         GetCursorPos(out var point);
         return new PixelPoint(point.X, point.Y);
+    }
+
+    internal static nint TopLevelWindowAt(NativePoint point)
+    {
+        const uint rootWindow = 2;
+        return GetAncestor(WindowFromPoint(point), rootWindow);
     }
 
     internal static void RestoreFocus(nint window)

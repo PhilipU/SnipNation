@@ -144,7 +144,7 @@ public partial class App : Application
             else
             {
                 SelectCaptureFolder(UserSettings.CaptureFolder, refresh: true);
-                _gallery.Present(activate: true, NativeMethods.GetForegroundWindow());
+                _gallery.Present(activate: true, NativeMethods.GetForegroundWindow(), fromTrayClick: true);
             }
         };
     }

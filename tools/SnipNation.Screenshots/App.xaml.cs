@@ -618,9 +618,8 @@ public partial class ScreenshotApp : Application
 
         center = new PixelPoint(bounds.Left + (bounds.Right - bounds.Left) / 2,
             bounds.Top + (bounds.Bottom - bounds.Top) / 2);
-        const uint rootWindow = 2;
         var screenPoint = new NativeMethods.NativePoint { X = center.X, Y = center.Y };
-        var topWindow = GetAncestor(WindowFromPoint(screenPoint), rootWindow);
+        var topWindow = NativeMethods.TopLevelWindowAt(screenPoint);
         if (topWindow == handle)
             return null;
 
@@ -730,10 +729,4 @@ public partial class ScreenshotApp : Application
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern nint FindWindow(string className, string? windowName);
-
-    [DllImport("user32.dll")]
-    private static extern nint WindowFromPoint(NativeMethods.NativePoint point);
-
-    [DllImport("user32.dll")]
-    private static extern nint GetAncestor(nint window, uint flags);
 }
