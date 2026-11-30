@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SnipNation.Core;
 using SnipNation.Editor;
 using SnipNation.Windows;
@@ -20,13 +21,23 @@ public partial class GalleryWindow : Window
 {
     internal const int HistoryLimit = 36;
     private readonly ObservableCollection<GalleryItem> _items = [];
+    private readonly NativeMethods.HookCallback _mouse;
+    private readonly string _runningVersion;
+    private DispatcherOperation? _dismiss;
+    private nint _mouseHook;
+    private nint _outsidePress;
     private bool _updateReady;
     private bool _closing;
 
-    public GalleryWindow()
+    internal GalleryWindow(string runningVersion)
     {
+        _runningVersion = runningVersion;
+        _mouse = TrackOutsideClick;
         InitializeComponent();
         PreviewList.ItemsSource = _items;
+        IsVisibleChanged += (_, _) => WatchOutsideClicks();
+        Closed += (_, _) => StopWatchingOutsideClicks();
+        SetUpdateState(UpdateState.Unavailable);
     }
 
     internal event Action? CaptureRequested;
@@ -107,22 +118,26 @@ public partial class GalleryWindow : Window
             PreviewList.ScrollIntoView(_items[^1]);
     }
 
-    internal void SetUpdateState(UpdateState state)
+    internal void SetUpdateState(UpdateState state, string? availableVersion = null)
     {
-        UpdateStatus.Text = state switch
+        var version = availableVersion is null ? _runningVersion : $"{_runningVersion} → {availableVersion}";
+        var status = state switch
         {
             UpdateState.Checking => "Checking for updates…",
+            UpdateState.Downloading => "Downloading update…",
             UpdateState.UpToDate => "Up to date",
             UpdateState.Available => "Update ready",
+            UpdateState.Failed when availableVersion is not null => "Could not download update",
             UpdateState.Failed => "Could not check for updates",
             _ => "Updates unavailable"
         };
+        UpdateStatus.Text = $"{version}\n{status}";
         _updateReady = state == UpdateState.Available;
         var action = _updateReady ? "Restart to update" : "Check for updates";
         CheckUpdatesButton.Content = SvgIconExtension.GetIcon(_updateReady ? "apply" : "refresh");
         CheckUpdatesButton.ToolTip = action;
         AutomationProperties.SetName(CheckUpdatesButton, action);
-        CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Unavailable);
+        CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Downloading or UpdateState.Unavailable);
     }
 
     internal void ShowStatus(string? status)
@@ -130,6 +145,68 @@ public partial class GalleryWindow : Window
         StatusText.Text = status;
         StatusText.Visibility = string.IsNullOrEmpty(status) ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    private void WatchOutsideClicks()
+    {
+        if (!IsVisible)
+        {
+            StopWatchingOutsideClicks();
+            return;
+        }
+
+        const int lowLevelMouse = 14;
+        _mouseHook = NativeMethods.SetWindowsHookEx(lowLevelMouse, _mouse, NativeMethods.GetModuleHandle(null), 0);
+        if (_mouseHook == 0)
+            Trace.TraceWarning("Watch gallery clicks: {0}", new Win32Exception(Marshal.GetLastWin32Error()).Message);
+    }
+
+    private void StopWatchingOutsideClicks()
+    {
+        if (_mouseHook != 0)
+        {
+            NativeMethods.UnhookWindowsHookEx(_mouseHook);
+            _mouseHook = 0;
+        }
+        _outsidePress = 0;
+        _dismiss?.Abort();
+        _dismiss = null;
+    }
+
+    private nint TrackOutsideClick(int code, nint message, nint data)
+    {
+        if (code >= 0)
+        {
+            switch ((int)message)
+            {
+                case 0x0201: // WM_LBUTTONDOWN
+                case 0x0204: // WM_RBUTTONDOWN
+                case 0x0207: // WM_MBUTTONDOWN
+                case 0x020B: // WM_XBUTTONDOWN
+                    _outsidePress = IsOutside(Marshal.PtrToStructure<NativeMethods.NativePoint>(data)) ? message : 0;
+                    break;
+                default:
+                    if (_outsidePress != 0 && message == _outsidePress + 1)
+                    {
+                        _outsidePress = 0;
+                        if (IsOutside(Marshal.PtrToStructure<NativeMethods.NativePoint>(data)))
+                            // Let the original click reach its target before hiding the gallery.
+                            _dismiss ??= Dispatcher.InvokeAsync(Hide, DispatcherPriority.Background);
+                    }
+                    break;
+            }
+        }
+
+        return NativeMethods.CallNextHookEx(_mouseHook, code, message, data);
+    }
+
+    private bool IsOutside(NativeMethods.NativePoint point) =>
+        !ContainsPoint(Handle, point) &&
+        !(PreviewList.ContextMenu is { IsOpen: true } menu && PresentationSource.FromVisual(menu) is HwndSource popup &&
+            ContainsPoint(popup.Handle, point));
+
+    private static bool ContainsPoint(nint window, NativeMethods.NativePoint point) =>
+        NativeMethods.GetWindowRect(window, out var bounds) && point.X >= bounds.Left && point.X < bounds.Right &&
+        point.Y >= bounds.Top && point.Y < bounds.Bottom;
 
     protected override void OnSourceInitialized(EventArgs e)
     {

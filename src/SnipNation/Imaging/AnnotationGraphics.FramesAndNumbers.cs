@@ -55,7 +55,7 @@ internal static partial class AnnotationGraphics
 
     private static void DrawNumber(DrawingContext context, Annotation annotation, SolidColorBrush brush, Point center)
     {
-        var ink = Brand.BrushFor(IsLight(brush.Color) ? "PaneBrush" : "InkBrush");
+        var ink = new SolidColorBrush(Brand.ColorFor(IsLight(brush.Color) ? "Background" : "Foreground"));
         var typeface = new Typeface(Brand.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         var label = new FormattedText(annotation.Number.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight, typeface, annotation.Size * 0.57, ink, 1);

@@ -6,10 +6,10 @@ namespace SnipNation.Branding;
 
 internal sealed class TrayRenderer : ToolStripProfessionalRenderer
 {
-    private static readonly Color Background = ToDrawingColor("Background");
-    private static readonly Color Accent = ToDrawingColor("Accent");
-    private static readonly Color Foreground = ToDrawingColor("Foreground");
-    private static readonly Color Muted = ToDrawingColor("Muted");
+    private static Color Background => ToDrawingColor("PaneBrush");
+    private static Color Accent => ToDrawingColor("AccentBrush");
+    private static Color Foreground => ToDrawingColor("InkBrush");
+    private static Color Muted => ToDrawingColor("MutedInkBrush");
 
     internal TrayRenderer() : base(new TrayColors())
     {
@@ -43,7 +43,11 @@ internal sealed class TrayRenderer : ToolStripProfessionalRenderer
     private static Color TextColor(ToolStripItem? item) =>
         item?.Enabled != true ? Muted : item.Selected || item.Pressed ? Background : Foreground;
 
-    private static Color ToDrawingColor(string role) => Color.FromArgb(unchecked((int)Brand.Argb(role)));
+    private static Color ToDrawingColor(string key)
+    {
+        var color = Brand.BrushFor(key).Color;
+        return Color.FromArgb(color.A, color.R, color.G, color.B);
+    }
 
     private sealed class TrayColors : ProfessionalColorTable
     {

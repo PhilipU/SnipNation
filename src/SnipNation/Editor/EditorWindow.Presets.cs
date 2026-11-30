@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Imaging;
 
@@ -41,7 +40,7 @@ public partial class EditorWindow
                 Tag = index
             };
             if (index == _activePreset)
-                button.BorderBrush = Brand.BrushFor("AccentBrush");
+                button.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
             AutomationProperties.SetName(button, label);
             button.Click += PresetClicked;
             PresetButtons.Children.Add(button);
@@ -143,16 +142,17 @@ public partial class EditorWindow
         UpdateView();
     }
 
-    private static MenuItem AnnotationMenuItem(string title, string icon) => new()
+    private static MenuItem AnnotationMenuItem(string title, string icon)
     {
-        Header = title,
-        Icon = new System.Windows.Shapes.Path
+        var path = new System.Windows.Shapes.Path
         {
             Data = SvgIconExtension.GetIcon(icon), Width = 15, Height = 15, Stretch = Stretch.Uniform,
-            Stroke = Brand.BrushFor("InkBrush"), StrokeThickness = 1.3,
+            StrokeThickness = 1.3,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
-        }
-    };
+        };
+        path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "InkBrush");
+        return new MenuItem { Header = title, Icon = path };
+    }
 
     private void EditAnnotationStyle(object sender, RoutedEventArgs e) => EditSelectedStyle();
 

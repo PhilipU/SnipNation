@@ -237,7 +237,7 @@ public partial class ScreenshotApp
         }
     }
 
-    private static async Task ClickCanvas(EditorSurface surface, Point point, bool right = false)
+    private static async Task ClickCanvas(FrameworkElement surface, Point point, bool right = false)
     {
         await MoveMouse(surface, point);
         mouse_event(right ? 0x0008u : 0x0002u, 0, 0, 0, 0);
@@ -245,11 +245,11 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task MoveMouse(EditorSurface surface, Point point)
+    private static async Task MoveMouse(FrameworkElement surface, Point point)
     {
         var screen = surface.PointToScreen(point);
         if (!SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y)))
-            throw new InvalidOperationException("Could not position the mouse in the editor.");
+            throw new InvalidOperationException("Could not position the mouse for the input test.");
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
@@ -388,7 +388,7 @@ public partial class ScreenshotApp
         owner.Close();
     }
 
-    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent)
+    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent, string running, string available)
     {
         var list = (ListBox)gallery.FindName("PreviewList");
         var settingsOpened = false;
@@ -418,13 +418,66 @@ public partial class ScreenshotApp
         gallery.SetHistory(42, recent);
         if (total.Text != "42 screenshots")
             throw new InvalidOperationException("The gallery count did not show the complete history.");
-        gallery.SetUpdateState(UpdateState.Available);
+        var status = (TextBlock)gallery.FindName("UpdateStatus");
+        if (status.Text != $"{running}\nUp to date")
+            throw new InvalidOperationException("The gallery did not show the running version.");
+
+        gallery.SetUpdateState(UpdateState.Downloading, available);
         var update = (Button)gallery.FindName("CheckUpdatesButton");
+        if (update.IsEnabled || status.Text != $"{running} → {available}\nDownloading update…")
+            throw new InvalidOperationException("The gallery did not show both versions while downloading an update.");
+
+        gallery.SetUpdateState(UpdateState.Available, available);
         Click(gallery, "CheckUpdatesButton");
         if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
-            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")))
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready")
             throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
+        gallery.SetUpdateState(UpdateState.UpToDate);
+        if (status.Text != $"{running}\nUp to date")
+            throw new InvalidOperationException("The gallery kept showing an unavailable update.");
         list.SelectedIndex = -1;
+    }
+
+    private static async Task VerifyGalleryDismissal(GalleryWindow gallery)
+    {
+        var workArea = SystemParameters.WorkArea;
+        var button = new Button { Content = "Outside the gallery" };
+        var clicks = 0;
+        button.Click += (_, _) => clicks++;
+        var target = new Window
+        {
+            Content = button, Width = 240, Height = 100,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = workArea.Left + 12, Top = workArea.Top + 12
+        };
+        gallery.Hide();
+        ShowForScreenshot(target, activate: true);
+        try
+        {
+            foreach (var activate in new[] { true, false })
+            {
+                gallery.Present(activate, new WindowInteropHelper(target).Handle);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (gallery.IsActive != activate)
+                    throw new InvalidOperationException("Could not set gallery activation for the outside click test.");
+
+                var footer = (TextBlock)gallery.FindName("UpdateStatus");
+                await ClickCanvas(footer, new Point(footer.ActualWidth / 2, footer.ActualHeight / 2));
+                await Task.Delay(150);
+                if (!gallery.IsVisible)
+                    throw new InvalidOperationException("An inside click hid the gallery.");
+
+                var beforeClick = clicks;
+                await ClickCanvas(button, new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                await Task.Delay(150);
+                if (gallery.IsVisible || clicks != beforeClick + 1)
+                    throw new InvalidOperationException("An outside click did not both dismiss the gallery and reach the target.");
+            }
+        }
+        finally
+        {
+            target.Close();
+        }
+        Console.WriteLine("Verified that outside clicks dismiss the active and passive gallery and still reach their target.");
     }
 
     private static async Task VerifyMonitorClicks()

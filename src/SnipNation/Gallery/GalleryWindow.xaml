@@ -4,9 +4,9 @@
         xmlns:editor="clr-namespace:SnipNation.Editor"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="SnipNation" Width="385" Height="284" MinWidth="325" MinHeight="170" Left="0" Top="0"
-        Background="{StaticResource PaneBrush}" WindowStyle="None"
+        Background="{DynamicResource PaneBrush}" WindowStyle="None"
         ResizeMode="CanResize" ShowInTaskbar="False" Topmost="True"
-        FontFamily="{StaticResource BrandFont}" FontSize="13" Foreground="{StaticResource InkBrush}"
+        FontFamily="{StaticResource BrandFont}" FontSize="13" Foreground="{DynamicResource InkBrush}"
         UseLayoutRounding="True" PreviewKeyDown="GalleryKeyDown">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="38" ResizeBorderThickness="7" GlassFrameThickness="0" CornerRadius="8"
@@ -22,13 +22,13 @@
                     <DataTemplate>
                         <Path Width="16" Height="16" Stretch="Uniform" Data="{Binding}" StrokeThickness="1.4"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                              Stroke="{StaticResource InkBrush}" />
+                              Stroke="{DynamicResource InkBrush}" />
                     </DataTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
     </Window.Resources>
-    <Border Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource DividerBrush}"
+    <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="1" CornerRadius="12" Padding="12">
         <Grid>
             <Grid.RowDefinitions>
@@ -43,14 +43,14 @@
                         Padding="0" ToolTip="Close" AutomationProperties.Name="Close gallery" Click="CloseClicked" />
                 <Button x:Name="CaptureButton" DockPanel.Dock="Left" Height="32" Padding="10,4" Content="New Screenshot"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                        Background="{StaticResource AccentBrush}" Foreground="{StaticResource PaneBrush}"
-                        BorderBrush="{StaticResource AccentBrush}" FontWeight="SemiBold" Click="ScreenshotClicked" />
+                        Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource PaneBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}" FontWeight="SemiBold" Click="ScreenshotClicked" />
                 <Button x:Name="OpenImageButton" Style="{StaticResource GalleryIconButton}" DockPanel.Dock="Left"
                         Margin="8,0,0,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         Content="{editor:SvgIcon open-image}" ToolTip="Open image" AutomationProperties.Name="Open image"
                         Click="OpenImageClicked" />
                 <TextBlock x:Name="CaptureTotal" Text="0 screenshots" VerticalAlignment="Center" TextAlignment="Right"
-                           TextTrimming="CharacterEllipsis" Margin="8,0" FontSize="11" Foreground="{StaticResource MutedInkBrush}" />
+                           TextTrimming="CharacterEllipsis" Margin="8,0" FontSize="11" Foreground="{DynamicResource MutedInkBrush}" />
             </DockPanel>
             <ListBox x:Name="PreviewList" Grid.Row="1" Background="Transparent" BorderThickness="0"
                      Padding="0" AutomationProperties.Name="Recent screenshots"
@@ -69,7 +69,7 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="104" Height="68" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource DividerBrush}"
+                        <Border Width="104" Height="68" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
                                 BorderThickness="1" CornerRadius="4" ToolTip="{Binding Label}">
                             <Image Source="{Binding Preview}" Stretch="Uniform" Margin="3"
                                    RenderOptions.BitmapScalingMode="HighQuality" />
@@ -84,7 +84,7 @@
                 </ListBox.ContextMenu>
             </ListBox>
             <TextBlock Grid.Row="1" Text="No screenshots yet" VerticalAlignment="Center"
-                       HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{StaticResource MutedInkBrush}">
+                       HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource MutedInkBrush}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -97,9 +97,9 @@
                 </TextBlock.Style>
             </TextBlock>
             <TextBlock x:Name="StatusText" Grid.Row="2" Margin="3,5,3,0" FontSize="12" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedInkBrush}" Visibility="Collapsed"
+                       Foreground="{DynamicResource MutedInkBrush}" Visibility="Collapsed"
                        AutomationProperties.LiveSetting="Polite" />
-            <Border Grid.Row="3" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+            <Border Grid.Row="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
                 <DockPanel>
                     <Button x:Name="SettingsButton" Style="{StaticResource GalleryIconButton}" DockPanel.Dock="Left"
                             Content="{editor:SvgIcon settings}" ToolTip="Settings" AutomationProperties.Name="Settings" Click="SettingsClicked" />
@@ -107,14 +107,15 @@
                             Content="{editor:SvgIcon github}" ToolTip="GitHub repository" AutomationProperties.Name="GitHub repository" Click="RepositoryClicked">
                         <Button.ContentTemplate>
                             <DataTemplate>
-                                <Path Width="16" Height="16" Stretch="Uniform" Data="{Binding}" Fill="{StaticResource InkBrush}" />
+                                <Path Width="16" Height="16" Stretch="Uniform" Data="{Binding}" Fill="{DynamicResource InkBrush}" />
                             </DataTemplate>
                         </Button.ContentTemplate>
                     </Button>
                     <Button x:Name="CheckUpdatesButton" Style="{StaticResource GalleryIconButton}" DockPanel.Dock="Right" Margin="7,0,0,0"
                             Content="{editor:SvgIcon refresh}" ToolTip="Check for updates" AutomationProperties.Name="Check for updates" Click="CheckUpdatesClicked" />
                     <TextBlock x:Name="UpdateStatus" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
-                               Foreground="{StaticResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />
+                               TextWrapping="Wrap" TextAlignment="Right"
+                               Foreground="{DynamicResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />
                 </DockPanel>
             </Border>
         </Grid>

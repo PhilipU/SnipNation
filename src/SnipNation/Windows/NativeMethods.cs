@@ -17,7 +17,7 @@ internal static class NativeMethods
     internal const int Cloaked = 14;
 
     internal delegate bool WindowCallback(nint window, nint parameter);
-    internal delegate nint KeyboardCallback(int code, nint message, nint data);
+    internal delegate nint HookCallback(int code, nint message, nint data);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativePoint
@@ -60,7 +60,7 @@ internal static class NativeMethods
     internal static extern bool UnregisterHotKey(nint window, int id);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
-    internal static extern nint SetWindowsHookEx(int id, KeyboardCallback callback, nint module, uint threadId);
+    internal static extern nint SetWindowsHookEx(int id, HookCallback callback, nint module, uint threadId);
 
     [DllImport("user32.dll")]
     internal static extern bool UnhookWindowsHookEx(nint hook);

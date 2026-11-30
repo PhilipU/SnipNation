@@ -61,6 +61,7 @@ public partial class ScreenshotApp : Application
 
     private static async Task Generate(string output, CaptureStore store, ToolPresets presets, bool desktop)
     {
+        var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
         var firstPage = DocumentPage("Lorem ipsum");
         var secondPage = DocumentPage("Dolor sit amet");
         var thirdPage = DocumentPage("Consectetur adipiscing");
@@ -100,15 +101,17 @@ public partial class ScreenshotApp : Application
         CaptureStore.SaveEdits(text, textEdits);
         VerifyJpeg(text);
 
-        var gallery = new GalleryWindow();
+        const string runningVersion = "1.0.2";
+        const string availableVersion = "1.0.3";
+        var gallery = new GalleryWindow(runningVersion);
         var (total, recent) = store.ReadHistory(GalleryWindow.HistoryLimit);
         foreach (var capture in recent)
             gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
         gallery.SetUpdateState(UpdateState.UpToDate);
         gallery.Present(activate: false, previousForeground: 0);
-        VerifyGallery(gallery, recent);
+        VerifyGallery(gallery, recent, runningVersion, availableVersion);
         gallery.SetHistory(total, recent);
-        gallery.SetUpdateState(UpdateState.Available);
+        gallery.SetUpdateState(UpdateState.Available, availableVersion);
         SaveView(gallery, output, "gallery.png");
         gallery.SetUpdateState(UpdateState.UpToDate);
         if (desktop)
@@ -117,21 +120,24 @@ public partial class ScreenshotApp : Application
             await SaveDesktop(gallery, output, "desktop-gallery.png");
             document.Close();
         }
+        if (ci)
+            await VerifyGalleryDismissal(gallery);
         gallery.CloseForExit();
 
         var settings = new SettingsWindow(@"C:\Users\Alex\Pictures\SnipNation",
-            @"C:\Users\Alex\AppData\Local\SnipNationData\Captures", UpdateChannel.Stable, automaticUpdates: true);
+            @"C:\Users\Alex\AppData\Local\SnipNationData\Captures", UpdateChannel.Stable, automaticUpdates: true,
+            theme: AppTheme.Dark);
         ShowForScreenshot(settings);
         SaveView(settings, output, "settings.png");
         settings.Close();
 
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
+        SaveLightEditor(guides, presets, output);
         SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
             .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure or AnnotationKind.Control)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
         SaveCaptureOverlay(firstPage, output);
-        var ci = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
         await SaveEditorTools(firstPage, store, presets, output, ci);
         await SaveStyleOptions(drawing, presets, output);
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
@@ -145,6 +151,7 @@ public partial class ScreenshotApp : Application
             await VerifyMonitorClicks();
             await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
+            VerifyEditorSaveOnClose(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
         }
     }
@@ -167,6 +174,25 @@ public partial class ScreenshotApp : Application
             await SaveDesktop(editor, output, "desktop-editor.png");
         }
         editor.Close();
+    }
+
+    private static void SaveLightEditor(CaptureFile capture, ToolPresets presets, string output)
+    {
+        var editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), presets);
+        ShowForScreenshot(editor);
+        try
+        {
+            Brand.ApplyTheme(AppTheme.Light);
+            SaveView(editor, output, "editor-light.png");
+            if (editor.Background is not SolidColorBrush background || background.Color != Brand.ColorFor("LightBackground") ||
+                editor.Foreground is not SolidColorBrush foreground || foreground.Color != Brand.ColorFor("Background"))
+                throw new InvalidOperationException("The open editor did not switch to the light brand colors.");
+        }
+        finally
+        {
+            Brand.ApplyTheme(AppTheme.Dark);
+            editor.Close();
+        }
     }
 
     private static async Task VerifyWindowSnap()
@@ -251,6 +277,37 @@ public partial class ScreenshotApp : Application
         Console.WriteLine("Verified that Apply copies the edited image and closes the editor.");
     }
 
+    private static void VerifyEditorSaveOnClose(BitmapSource page, CaptureStore store, ToolPresets presets)
+    {
+        var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
+        var annotation = presets.Get(AnnotationKind.Text, 0).CreateAnnotation(AnnotationKind.Text, [new(60, 110)], 0);
+        var editor = OpenEditor();
+        ((TextBox)editor.FindName("InlineText")).Text = "Saved on close";
+        editor.Close();
+        if (editor.IsVisible || CaptureStore.LoadEdits(capture).Annotations.Single().Text != "Saved on close")
+            throw new InvalidOperationException("Closing the editor did not save its active inline text.");
+
+        editor = OpenEditor();
+        ((TextBox)editor.FindName("InlineText")).Text = "Local edit";
+        var external = new CaptureEdits([annotation with { Text = "Saved elsewhere" }]);
+        var revision = CaptureStore.SaveEdits(capture, external);
+        editor.Close();
+        if (!editor.IsVisible || ((TextBlock)editor.FindName("StatusText")).Visibility != Visibility.Visible ||
+            CaptureStore.ReadEdits(capture).Revision != revision)
+            throw new InvalidOperationException("A conflicting edit was overwritten or the editor closed without reporting the conflict.");
+        Click(editor, "UndoButton");
+        editor.Close();
+        Console.WriteLine("Verified saving inline text on close and keeping the editor open on a save conflict.");
+
+        EditorWindow OpenEditor()
+        {
+            var window = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
+            ShowForScreenshot(window);
+            window.StartInlineText(annotation);
+            return window;
+        }
+    }
+
     private static byte[] ReadPixel(BitmapSource image, Int32Rect pixel)
     {
         var colors = new byte[4];
@@ -265,9 +322,10 @@ public partial class ScreenshotApp : Application
         const string nextBeta = "1.2.5-beta.42";
         var previous = JsonSerializer.Deserialize<AppPreferences>("{}")!;
         var disabled = JsonSerializer.Deserialize<AppPreferences>(
-            JsonSerializer.Serialize(previous with { AutomaticUpdates = false }))!;
-        if (!previous.AutomaticUpdates || disabled.AutomaticUpdates)
-            throw new InvalidOperationException("Automatic updates preferences did not migrate or round-trip.");
+            JsonSerializer.Serialize(previous with { AutomaticUpdates = false, Theme = AppTheme.Light }))!;
+        if (!previous.AutomaticUpdates || disabled.AutomaticUpdates || previous.Theme != AppTheme.Dark ||
+            disabled.Theme != AppTheme.Light)
+            throw new InvalidOperationException("Update and theme preferences did not migrate or round-trip.");
         WriteFeed("win", nextStable);
         WriteFeed("beta", nextBeta);
 
@@ -283,7 +341,8 @@ public partial class ScreenshotApp : Application
         var updates = new UpdateService(stableInstall, preferred: null);
         var feeds = new SimpleFileSource(new DirectoryInfo(folder));
         var stable = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
-        if (updates.Channel != UpdateChannel.Stable || stable?.TargetFullRelease.Version.ToString() != nextStable)
+        if (updates.Channel != UpdateChannel.Stable || updates.RunningVersion != currentStable ||
+            stable?.TargetFullRelease.Version.ToString() != nextStable)
             throw new InvalidOperationException("Stable did not select the release from its feed.");
 
         updates.SelectChannel(UpdateChannel.Beta);
@@ -294,7 +353,7 @@ public partial class ScreenshotApp : Application
         var betaInstall = new TestVelopackLocator("SnipNation", nextBeta, folder,
             appDir: null, rootDir: null, updateExe: null, channel: "beta");
         updates = new UpdateService(betaInstall, preferred: null);
-        if (updates.Channel != UpdateChannel.Beta)
+        if (updates.Channel != UpdateChannel.Beta || updates.RunningVersion != nextBeta)
             throw new InvalidOperationException("The beta installer did not select its update channel.");
 
         updates.SelectChannel(UpdateChannel.Stable);

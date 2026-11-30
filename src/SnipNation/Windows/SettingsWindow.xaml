@@ -4,20 +4,24 @@
         Title="SnipNation Settings" Width="520" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False" UseLayoutRounding="True"
         FontFamily="{StaticResource BrandFont}" FontSize="13"
-        Background="{StaticResource PaneBrush}" Foreground="{StaticResource InkBrush}"
+        Background="{DynamicResource PaneBrush}" Foreground="{DynamicResource InkBrush}"
         Icon="/SnipNation;component/Assets/SnipNation.ico">
-    <Border Padding="16" Background="{StaticResource PaneBrush}">
+    <Border Padding="16" Background="{DynamicResource PaneBrush}">
         <StackPanel KeyboardNavigation.TabNavigation="Cycle">
             <Label Content="Screenshot folder" Target="{Binding ElementName=FolderBox}"
-                   Foreground="{StaticResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
+                   Foreground="{DynamicResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Browse…" Padding="12,4"
                         Margin="8,0,0,0" Click="BrowseClicked" />
                 <TextBox x:Name="FolderBox" MinHeight="34" VerticalContentAlignment="Center"
                          AutomationProperties.Name="Screenshot folder" />
             </DockPanel>
+            <Label Content="Theme" Target="{Binding ElementName=ThemeBox}" Margin="0,12,0,0"
+                   Foreground="{DynamicResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
+            <ComboBox x:Name="ThemeBox" Width="148" MinHeight="34" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Theme" />
             <Label Content="Update channel" Target="{Binding ElementName=ChannelBox}" Margin="0,12,0,0"
-                   Foreground="{StaticResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
+                   Foreground="{DynamicResource InkBrush}" FontWeight="Medium" Padding="0,0,0,8" />
             <ComboBox x:Name="ChannelBox" Width="148" MinHeight="34" HorizontalAlignment="Left"
                       AutomationProperties.Name="Update channel" />
             <CheckBox x:Name="AutomaticUpdatesBox" Content="Automatic updates" Margin="0,8,0,0"
@@ -25,7 +29,7 @@
             <Button x:Name="RegisterPrintButton" Content="Register Print Screen again" HorizontalAlignment="Left"
                     Margin="0,12,0,0" Click="RegisterPrintClicked" />
             <TextBlock x:Name="StatusText" Visibility="Collapsed" Margin="0,8,0,0" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />
+                       Foreground="{DynamicResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />
             <DockPanel Margin="0,16,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="Cancel" Padding="12,4" Margin="0,0,8,0" IsCancel="True" />

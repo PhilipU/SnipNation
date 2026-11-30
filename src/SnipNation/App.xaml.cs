@@ -46,9 +46,10 @@ public partial class App : Application
             return;
 
         var preferences = UserSettings.LoadPreferences();
+        Brand.ApplyTheme(preferences.Theme);
         _updates = new UpdateService(VelopackLocator.Current, preferences.UpdateChannel, preferences.AutomaticUpdates);
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
-        _gallery = new GalleryWindow();
+        _gallery = new GalleryWindow(_updates.RunningVersion);
         UserSettings.RememberWindowSize(_gallery, "GallerySize");
         _gallery.CaptureRequested += StartCapture;
         _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
@@ -133,12 +134,12 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true
         };
-        _tray.MouseClick += (_, args) =>
+        _tray.MouseDown += (_, args) =>
         {
             if (args.Button != Forms.MouseButtons.Left || _exiting || _dialogOpen ||
                 _captureTask is { IsCompleted: false })
                 return;
-            if (_gallery.IsActive)
+            if (_gallery.IsVisible)
                 _gallery.Hide();
             else
             {
@@ -155,7 +156,7 @@ public partial class App : Application
 
         SelectCaptureFolder(UserSettings.CaptureFolder);
         var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel,
-            _updates.AutomaticUpdates, RegisterPrintScreen);
+            _updates.AutomaticUpdates, Brand.Theme, RegisterPrintScreen);
         var returnToGallery = _gallery.IsVisible;
         _gallery.Hide();
         _dialogOpen = true;
@@ -166,7 +167,7 @@ public partial class App : Application
 
             var folder = settings.ScreenshotFolder;
             var channel = settings.SelectedChannel;
-            if (!UserSettings.SavePreferences(new AppPreferences(folder, channel, settings.AutomaticUpdates)))
+            if (!UserSettings.SavePreferences(new AppPreferences(folder, channel, settings.AutomaticUpdates, settings.SelectedTheme)))
             {
                 ShowTrayStatus("Could not save the settings.");
                 return;
@@ -174,6 +175,7 @@ public partial class App : Application
 
             SelectCaptureFolder(folder);
             _updates.AutomaticUpdates = settings.AutomaticUpdates;
+            Brand.ApplyTheme(settings.SelectedTheme);
 
             if (channel != _updates.Channel)
             {
@@ -210,14 +212,15 @@ public partial class App : Application
 
             if (state == UpdateState.UpToDate)
                 ClearReadyUpdate();
-            if (package is not null && _readyUpdate?.Version != package.Version)
+            if (state == UpdateState.Available && package is not null && _readyUpdate?.Version != package.Version)
             {
                 _readyUpdate = package;
                 _restartUpdateItem.Available = true;
                 if (!_updates.AutomaticUpdates)
                     ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
             }
-            _gallery.SetUpdateState(_readyUpdate is null ? state : UpdateState.Available);
+            _gallery.SetUpdateState(_readyUpdate is null ? state : UpdateState.Available,
+                (_readyUpdate ?? package)?.Version.ToString());
             ApplyUpdateIfIdle();
         });
     }

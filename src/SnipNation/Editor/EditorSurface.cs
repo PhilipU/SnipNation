@@ -9,6 +9,9 @@ namespace SnipNation.Editor;
 
 internal sealed class EditorSurface : FrameworkElement
 {
+    private static readonly DependencyProperty HandleBrushProperty = DependencyProperty.Register(
+        "HandleBrush", typeof(Brush), typeof(EditorSurface), new FrameworkPropertyMetadata(null,
+            FrameworkPropertyMetadataOptions.AffectsRender));
     private BitmapSource _image;
     private IReadOnlyList<Annotation> _annotations = [];
     private Annotation? _preview;
@@ -25,6 +28,7 @@ internal sealed class EditorSurface : FrameworkElement
         Height = image.PixelHeight;
         ClipToBounds = true;
         Focusable = true;
+        SetResourceReference(HandleBrushProperty, "AccentBrush");
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
 
@@ -61,7 +65,7 @@ internal sealed class EditorSurface : FrameworkElement
             context.PushOpacity(0.62);
             context.DrawGeometry(Brand.BrushFor("PaneBrush"), null, outside);
             context.Pop();
-            var accent = Brand.BrushFor("AccentBrush");
+            var accent = (Brush)GetValue(HandleBrushProperty);
             var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / _zoom);
             context.DrawRectangle(null, new Pen(outline.Brush, 4 / _zoom), cropBounds);
             context.DrawRectangle(null, new Pen(accent, 2 / _zoom), cropBounds);
@@ -81,7 +85,7 @@ internal sealed class EditorSurface : FrameworkElement
         {
             var outline = new Pen(Brand.BrushFor("PaneBrush"), 1 / _zoom);
             var point = AnnotationGraphics.Placement(selected).Transform(new Point(target.X, target.Y));
-            context.DrawEllipse(Brand.BrushFor("AccentBrush"), outline, point, 4.5 / _zoom, 4.5 / _zoom);
+            context.DrawEllipse((Brush)GetValue(HandleBrushProperty), outline, point, 4.5 / _zoom, 4.5 / _zoom);
         }
     }
 
