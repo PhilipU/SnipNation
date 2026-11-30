@@ -29,6 +29,10 @@ public partial class GalleryWindow : Window
     private bool _updateReady;
     private bool _closing;
 
+    public GalleryWindow() : this(UpdateService.BuildVersion)
+    {
+    }
+
     internal GalleryWindow(string runningVersion)
     {
         _runningVersion = runningVersion;
