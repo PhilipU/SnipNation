@@ -28,6 +28,25 @@ internal static class UserSettings
     internal static string PresetFolder => Path.Combine(DataDirectory, "AnnotationPresets");
     internal static string CaptureFolder => LoadPreferences().ScreenshotFolder ?? DefaultCaptureFolder;
 
+    internal static FileStream OpenUpdateLock(FileShare sharing)
+    {
+        Directory.CreateDirectory(DataDirectory);
+        return new FileStream(Path.Combine(DataDirectory, "Update.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, sharing);
+    }
+
+    internal static FileStream? TryLockForUpdate()
+    {
+        const int sharingViolation = unchecked((int)0x80070020);
+        try
+        {
+            return OpenUpdateLock(FileShare.None);
+        }
+        catch (IOException error) when (error.HResult == sharingViolation)
+        {
+            return null;
+        }
+    }
+
     internal static bool StartsAtLogon()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);

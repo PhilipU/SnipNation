@@ -35,6 +35,7 @@ public partial class App : Application
     private int _historyRequest;
     private bool _dialogOpen;
     private bool _exiting;
+    private bool _applyingWhenIdle;
 
     internal bool McpMode { get; init; }
 
@@ -221,11 +222,38 @@ public partial class App : Application
         });
     }
 
-    private void ApplyUpdateIfIdle()
+    private bool ReadyForAutomaticUpdate => _updates.AutomaticUpdates && _readyUpdate is not null && !_exiting && !_dialogOpen &&
+        _captureTask is not { IsCompleted: false } && _editors.Count == 0 && _opening.Count == 0;
+
+    private async void ApplyUpdateIfIdle()
     {
-        if (_updates.AutomaticUpdates && _readyUpdate is not null && !_exiting && !_dialogOpen &&
-            _captureTask is not { IsCompleted: false } && _editors.Count == 0 && _opening.Count == 0)
-            _ = ExitAsync(restartForUpdate: true);
+        if (_applyingWhenIdle || !ReadyForAutomaticUpdate)
+            return;
+
+        _applyingWhenIdle = true;
+        try
+        {
+            while (ReadyForAutomaticUpdate)
+            {
+                using var updateLock = UserSettings.TryLockForUpdate();
+                if (updateLock is not null)
+                {
+                    await ExitAsync(restartForUpdate: true);
+                    return;
+                }
+
+                // An editor or capture in the MCP process still holds the shared lock.
+                await Task.Delay(1000);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Automatic update: {0}", error.Message);
+        }
+        finally
+        {
+            _applyingWhenIdle = false;
+        }
     }
 
     private void ClearReadyUpdate()
