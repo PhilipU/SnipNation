@@ -24,14 +24,16 @@ public partial class EditorWindow
     private Cursor SelectionCursor(Point point)
     {
         if (SelectedAnnotation is not { } annotation)
-            return Cursors.Arrow;
+            return ToolCursor;
 
         return ElementTransform.HitHandle(annotation, point, _scale.ScaleX) switch
         {
             ElementHandle.Rotate => Cursors.Hand,
             ElementHandle.TopLeft or ElementHandle.BottomRight => Cursors.SizeNWSE,
             ElementHandle.TopRight or ElementHandle.BottomLeft => Cursors.SizeNESW,
-            _ => AnnotationGraphics.HitTest(annotation, point, 5 / _scale.ScaleX) ? Cursors.SizeAll : Cursors.Arrow
+            ElementHandle.Start or ElementHandle.End => Cursors.SizeAll,
+            _ => _tool is null && AnnotationGraphics.HitTest(annotation, point, 5 / _scale.ScaleX)
+                ? Cursors.SizeAll : ToolCursor
         };
     }
 }

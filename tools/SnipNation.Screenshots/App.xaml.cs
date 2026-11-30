@@ -10,6 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Editor;
@@ -119,7 +120,7 @@ public partial class ScreenshotApp : Application
         gallery.CloseForExit();
 
         var settings = new SettingsWindow(@"C:\Users\Alex\Pictures\SnipNation",
-            @"C:\Users\Alex\AppData\Local\SnipNationData\Captures", UpdateChannel.Stable);
+            @"C:\Users\Alex\AppData\Local\SnipNationData\Captures", UpdateChannel.Stable, automaticUpdates: true);
         ShowForScreenshot(settings);
         SaveView(settings, output, "settings.png");
         settings.Close();
@@ -137,6 +138,8 @@ public partial class ScreenshotApp : Application
         await SaveWindowsControls(firstPage, store, presets, output, ci);
         if (ci)
         {
+            await VerifyDrawingGestures(firstPage, store, presets);
+            VerifyWindowSizes();
             await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
             await VerifyMonitorClicks();
@@ -260,6 +263,11 @@ public partial class ScreenshotApp : Application
         const string currentStable = "1.2.3";
         const string nextStable = "1.2.4";
         const string nextBeta = "1.2.5-beta.42";
+        var previous = JsonSerializer.Deserialize<AppPreferences>("{}")!;
+        var disabled = JsonSerializer.Deserialize<AppPreferences>(
+            JsonSerializer.Serialize(previous with { AutomaticUpdates = false }))!;
+        if (!previous.AutomaticUpdates || disabled.AutomaticUpdates)
+            throw new InvalidOperationException("Automatic updates preferences did not migrate or round-trip.");
         WriteFeed("win", nextStable);
         WriteFeed("beta", nextBeta);
 
@@ -314,8 +322,13 @@ public partial class ScreenshotApp : Application
             var stablePackage = rollback.TargetFullRelease;
             File.WriteAllBytes(Path.Combine(folder, stablePackage.FileName), []);
             var stableReady = new RecordingUpdateLocator(nextBeta, folder, installed.FullName, "beta", stablePackage, beta);
-            updates = new UpdateService(stableReady, UpdateChannel.Stable);
-            if (!updates.ApplyPreparedUpdateOnLaunch() || !stableReady.Started || File.Exists(Path.Combine(folder, beta.FileName)))
+            updates = new UpdateService(stableReady, UpdateChannel.Stable, disabled.AutomaticUpdates);
+            if (updates.ApplyPreparedUpdateOnLaunch() || stableReady.Started ||
+                !await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) ||
+                File.Exists(Path.Combine(folder, beta.FileName)))
+                throw new InvalidOperationException("Disabling automatic updates did not preserve manual updates.");
+            updates.AutomaticUpdates = true;
+            if (!updates.ApplyPreparedUpdateOnLaunch() || stableReady.Starts != 2)
                 throw new InvalidOperationException("The prepared stable release was not selected on the next launch.");
 
             var temporary = Directory.CreateDirectory(Path.Combine(folder, "Temporary updater"));
@@ -342,6 +355,32 @@ public partial class ScreenshotApp : Application
                 FileName = $"SnipNation-{version}{suffix}-full.nupkg"
             };
             File.WriteAllText(Path.Combine(folder, $"releases.{channel}.json"), JsonSerializer.Serialize(new { Assets = new[] { entry } }));
+        }
+    }
+
+    private static void VerifyWindowSizes()
+    {
+        var name = $"WindowSizeTest-{Guid.NewGuid():N}";
+        try
+        {
+            var gallery = new GalleryWindow();
+            UserSettings.RememberWindowSize(gallery, name);
+            ShowForScreenshot(gallery);
+            gallery.Width = 430;
+            gallery.Height = 310;
+            gallery.UpdateLayout();
+            gallery.CloseForExit();
+
+            var reopened = new GalleryWindow();
+            UserSettings.RememberWindowSize(reopened, name);
+            if (Math.Abs(reopened.Width - 430) > 2 || Math.Abs(reopened.Height - 310) > 2)
+                throw new InvalidOperationException("The resized gallery dimensions were not restored.");
+            reopened.CloseForExit();
+        }
+        finally
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\SnipNation", writable: true);
+            key?.DeleteValue(name, throwOnMissingValue: false);
         }
     }
 

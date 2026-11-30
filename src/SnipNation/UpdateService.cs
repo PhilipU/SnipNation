@@ -21,7 +21,7 @@ internal enum UpdateState
     Failed
 }
 
-internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? preferred)
+internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? preferred, bool automaticUpdates = true)
 {
     internal const string Repository = "https://github.com/philipthamm/SnipNation";
     private const string StableFeed = "win";
@@ -34,10 +34,11 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     internal bool IsInstalled => locator.CurrentlyInstalledVersion is not null;
     internal bool CanInstallUpdates => IsInstalled && HasInstalledUpdater();
     internal UpdateChannel Channel => _channel;
+    internal bool AutomaticUpdates { get; set; } = automaticUpdates;
 
     internal bool ApplyPreparedUpdateOnLaunch()
     {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_RESTART")) ||
+        if (!AutomaticUpdates || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_RESTART")) ||
             locator.CurrentlyInstalledVersion is not { } installed)
             return false;
 

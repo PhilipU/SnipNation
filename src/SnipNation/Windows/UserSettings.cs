@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.Security;
 using System.Text.Json;
+using System.Windows;
 using Microsoft.Win32;
 
 namespace SnipNation.Windows;
 
-internal sealed record AppPreferences(string? ScreenshotFolder, UpdateChannel? UpdateChannel);
+internal sealed record AppPreferences(string? ScreenshotFolder, UpdateChannel? UpdateChannel, bool AutomaticUpdates = true);
 
 internal static class UserSettings
 {
@@ -18,6 +19,7 @@ internal static class UserSettings
     private const string PreviousPrintScreen = "PreviousPrintScreen";
     private const string ScreenshotFolderName = "ScreenshotFolder";
     private const string PreferencesName = "Preferences";
+    internal const string EditorSize = "EditorSize";
 
     private static readonly string DataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnipNationData");
@@ -118,8 +120,11 @@ internal static class UserSettings
             if (key?.GetValue(PreferencesName) is string json &&
                 JsonSerializer.Deserialize<AppPreferences>(json) is { } preferences)
             {
-                return new AppPreferences(FullPathOrNull(preferences.ScreenshotFolder) ?? previousFolder,
-                    preferences.UpdateChannel is { } channel && Enum.IsDefined(channel) ? channel : null);
+                return preferences with
+                {
+                    ScreenshotFolder = FullPathOrNull(preferences.ScreenshotFolder) ?? previousFolder,
+                    UpdateChannel = preferences.UpdateChannel is { } channel && Enum.IsDefined(channel) ? channel : null
+                };
             }
         }
         catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException or JsonException)
@@ -131,6 +136,34 @@ internal static class UserSettings
 
     internal static bool SavePreferences(AppPreferences preferences) =>
         SaveValue(PreferencesName, JsonSerializer.Serialize(preferences));
+
+    internal static void RememberWindowSize(Window window, string name)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+            if (key?.GetValue(name) is string json && JsonSerializer.Deserialize<WindowSize>(json) is { } size &&
+                double.IsFinite(size.Width) && double.IsFinite(size.Height) && size.Width > 0 && size.Height > 0)
+            {
+                var area = SystemParameters.WorkArea;
+                window.Width = Math.Clamp(size.Width, window.MinWidth, Math.Max(window.MinWidth, area.Width));
+                window.Height = Math.Clamp(size.Height, window.MinHeight, Math.Max(window.MinHeight, area.Height));
+            }
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException or JsonException)
+        {
+            Trace.TraceWarning("Read window size {0}: {1}", name, error.Message);
+        }
+
+        window.Closing += (_, _) =>
+        {
+            var bounds = window.RestoreBounds;
+            if (!bounds.IsEmpty)
+                SaveValue(name, JsonSerializer.Serialize(new WindowSize(bounds.Width, bounds.Height)));
+        };
+    }
+
+    private sealed record WindowSize(double Width, double Height);
 
     internal static string PrepareCaptureFolder(string path)
     {

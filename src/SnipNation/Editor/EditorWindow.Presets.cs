@@ -138,7 +138,7 @@ public partial class EditorWindow
         }
 
         ClosePresets();
-        SelectTool.IsChecked = true;
+        _surface.Focus();
         _selected = index;
         UpdateView();
     }
@@ -175,6 +175,7 @@ public partial class EditorWindow
             try
             {
                 _presets.Save(annotation.Kind, index, edited.Style);
+                UpdateToolIcon();
                 SetStatus(null);
             }
             catch (Exception error) when (Images.IsFileError(error))

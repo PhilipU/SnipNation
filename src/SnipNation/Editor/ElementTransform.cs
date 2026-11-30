@@ -12,21 +12,31 @@ internal enum ElementHandle
     TopRight,
     BottomRight,
     BottomLeft,
-    Rotate
+    Rotate,
+    Start,
+    End
 }
 
 internal static class ElementTransform
 {
     internal static void DrawHandles(DrawingContext context, Annotation annotation, double zoom)
     {
+        var accent = Brand.BrushFor("AccentBrush");
+        var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
+        var radius = 5.5 / zoom;
+        if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
+        {
+            var ends = Endpoints(annotation);
+            DrawGrip(context, ends.Start, radius, accent, outline);
+            DrawGrip(context, ends.End, radius, accent, outline);
+            return;
+        }
+
         var (bounds, placement) = Frame(annotation);
         if (bounds.IsEmpty)
             return;
 
-        var accent = Brand.BrushFor("AccentBrush");
-        var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
         var line = new Pen(accent, 1.5 / zoom);
-        var radius = 5.5 / zoom;
         var corners = Corners(bounds);
         placement.Transform(corners);
         var middle = corners[0] + (corners[1] - corners[0]) / 2;
@@ -50,13 +60,23 @@ internal static class ElementTransform
 
     internal static ElementHandle? HitHandle(Annotation annotation, Point cursor, double zoom)
     {
+        var tolerance = 8 / zoom;
+        if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
+        {
+            var ends = Endpoints(annotation);
+            var fromStart = (cursor - ends.Start).Length;
+            var fromEnd = (cursor - ends.End).Length;
+            if (Math.Min(fromStart, fromEnd) > tolerance)
+                return null;
+            return fromStart <= fromEnd ? ElementHandle.Start : ElementHandle.End;
+        }
+
         var (bounds, placement) = Frame(annotation);
         if (bounds.IsEmpty)
             return null;
 
         var corners = Corners(bounds);
         placement.Transform(corners);
-        var tolerance = 8 / zoom;
         if ((cursor - RotationHandle(corners, zoom)).Length <= tolerance)
             return ElementHandle.Rotate;
 
@@ -75,6 +95,18 @@ internal static class ElementTransform
 
     internal static Annotation Drag(Annotation annotation, ElementHandle handle, Point start, Point cursor, bool keepAspect)
     {
+        if (handle is ElementHandle.Start or ElementHandle.End)
+        {
+            var local = AnnotationGraphics.Placement(annotation);
+            local.Invert();
+            var delta = local.Transform(cursor - start);
+            var index = handle == ElementHandle.Start ? 0 : 1;
+            var points = (ImagePoint[])annotation.Points.Clone();
+            points[index] = new ImagePoint(points[index].X + delta.X, points[index].Y + delta.Y);
+            var changed = annotation with { Points = points };
+            return points[0] != points[1] && CaptureStore.IsValidAnnotation(changed) ? changed : annotation;
+        }
+
         var (bounds, placement) = Frame(annotation);
         if (bounds.IsEmpty)
             return annotation;
@@ -119,6 +151,14 @@ internal static class ElementTransform
         placement.ScaleAtPrepend(width / bounds.Width, height / bounds.Height, fixedCorner.X, fixedCorner.Y);
         var resized = AnnotationGraphics.WithPlacement(annotation, placement);
         return CaptureStore.IsValidAnnotation(resized) ? resized : annotation;
+    }
+
+    private static (Point Start, Point End) Endpoints(Annotation annotation)
+    {
+        var placement = AnnotationGraphics.Placement(annotation);
+        var start = annotation.Points[0];
+        var end = annotation.Points[1];
+        return (placement.Transform(new Point(start.X, start.Y)), placement.Transform(new Point(end.X, end.Y)));
     }
 
     private static (Rect Bounds, Matrix Placement) Frame(Annotation annotation)

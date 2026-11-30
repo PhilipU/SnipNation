@@ -13,7 +13,8 @@ public partial class SettingsWindow : Window
     private readonly Func<string>? _registerPrint;
     private bool _saving;
 
-    internal SettingsWindow(string screenshotFolder, string defaultFolder, UpdateChannel channel, Func<string>? registerPrint = null)
+    internal SettingsWindow(string screenshotFolder, string defaultFolder, UpdateChannel channel,
+        bool automaticUpdates, Func<string>? registerPrint = null)
     {
         _defaultFolder = defaultFolder;
         _registerPrint = registerPrint;
@@ -23,10 +24,12 @@ public partial class SettingsWindow : Window
         FolderBox.TextChanged += (_, _) => SetStatus(null);
         ChannelBox.ItemsSource = Enum.GetValues<UpdateChannel>();
         ChannelBox.SelectedItem = channel;
+        AutomaticUpdatesBox.IsChecked = automaticUpdates;
     }
 
     internal string ScreenshotFolder { get; private set; }
     internal UpdateChannel SelectedChannel => (UpdateChannel)ChannelBox.SelectedItem;
+    internal bool AutomaticUpdates => AutomaticUpdatesBox.IsChecked == true;
 
     protected override void OnSourceInitialized(EventArgs e)
     {

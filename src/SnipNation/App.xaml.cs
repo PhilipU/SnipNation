@@ -45,9 +45,10 @@ public partial class App : Application
             return;
 
         var preferences = UserSettings.LoadPreferences();
-        _updates = new UpdateService(VelopackLocator.Current, preferences.UpdateChannel);
+        _updates = new UpdateService(VelopackLocator.Current, preferences.UpdateChannel, preferences.AutomaticUpdates);
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
         _gallery = new GalleryWindow();
+        UserSettings.RememberWindowSize(_gallery, "GallerySize");
         _gallery.CaptureRequested += StartCapture;
         _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
         _gallery.SettingsRequested += ShowSettings;
@@ -152,7 +153,8 @@ public partial class App : Application
             return;
 
         SelectCaptureFolder(UserSettings.CaptureFolder);
-        var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel, RegisterPrintScreen);
+        var settings = new SettingsWindow(_store.DirectoryPath, UserSettings.DefaultCaptureFolder, _updates.Channel,
+            _updates.AutomaticUpdates, RegisterPrintScreen);
         var returnToGallery = _gallery.IsVisible;
         _gallery.Hide();
         _dialogOpen = true;
@@ -163,13 +165,14 @@ public partial class App : Application
 
             var folder = settings.ScreenshotFolder;
             var channel = settings.SelectedChannel;
-            if (!UserSettings.SavePreferences(new AppPreferences(folder, channel)))
+            if (!UserSettings.SavePreferences(new AppPreferences(folder, channel, settings.AutomaticUpdates)))
             {
                 ShowTrayStatus("Could not save the settings.");
                 return;
             }
 
             SelectCaptureFolder(folder);
+            _updates.AutomaticUpdates = settings.AutomaticUpdates;
 
             if (channel != _updates.Channel)
             {
@@ -184,6 +187,7 @@ public partial class App : Application
             _dialogOpen = false;
             if (returnToGallery && !_exiting)
                 _gallery.Present(activate: true, _gallery.PreviousForeground);
+            ApplyUpdateIfIdle();
         }
     }
 
@@ -209,10 +213,19 @@ public partial class App : Application
             {
                 _readyUpdate = package;
                 _restartUpdateItem.Available = true;
-                ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
+                if (!_updates.AutomaticUpdates)
+                    ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
             }
             _gallery.SetUpdateState(_readyUpdate is null ? state : UpdateState.Available);
+            ApplyUpdateIfIdle();
         });
+    }
+
+    private void ApplyUpdateIfIdle()
+    {
+        if (_updates.AutomaticUpdates && _readyUpdate is not null && !_exiting && !_dialogOpen &&
+            _captureTask is not { IsCompleted: false } && _editors.Count == 0 && _opening.Count == 0)
+            _ = ExitAsync(restartForUpdate: true);
     }
 
     private void ClearReadyUpdate()
@@ -279,12 +292,14 @@ public partial class App : Application
     private void ShowTrayStatus(string message) =>
         _tray.ShowBalloonTip(4500, "SnipNation", message, Forms.ToolTipIcon.Info);
 
-    private void StartCapture()
+    private async void StartCapture()
     {
         if (!_exiting && !_dialogOpen && _captureTask is not { IsCompleted: false })
         {
             SelectCaptureFolder(UserSettings.CaptureFolder);
             _captureTask = CaptureAsync();
+            await _captureTask;
+            ApplyUpdateIfIdle();
         }
     }
 
@@ -432,11 +447,15 @@ public partial class App : Application
         finally
         {
             _dialogOpen = false;
+            ApplyUpdateIfIdle();
         }
     }
 
     private async Task EditAsync(CaptureFile capture)
     {
+        if (_exiting)
+            return;
+
         if (_editors.TryGetValue(capture, out var existing))
         {
             _gallery.Hide();
@@ -455,6 +474,7 @@ public partial class App : Application
                 return;
 
             var editor = new EditorWindow(capture, document.Image, document.Saved, _presets);
+            UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
             editor.OpenImageRequested += () => _ = OpenImageAsync(editor);
             var captureFolder = Path.GetDirectoryName(capture.DirectoryPath);
             editor.Saved += () =>
@@ -462,7 +482,11 @@ public partial class App : Application
                 if (string.Equals(captureFolder, _store.DirectoryPath, StringComparison.OrdinalIgnoreCase))
                     _gallery.AddOrUpdate(capture, ReadPreview(capture));
             };
-            editor.Closed += (_, _) => _editors.Remove(capture);
+            editor.Closed += (_, _) =>
+            {
+                _editors.Remove(capture);
+                _ = Dispatcher.InvokeAsync(ApplyUpdateIfIdle);
+            };
             _editors.Add(capture, editor);
             _gallery.Hide();
             editor.Show();
@@ -476,6 +500,7 @@ public partial class App : Application
         finally
         {
             _opening.Remove(capture);
+            ApplyUpdateIfIdle();
         }
     }
 
@@ -514,7 +539,6 @@ public partial class App : Application
         }
         ClearReadyUpdate();
         _gallery.SetUpdateState(_updates.CanInstallUpdates ? UpdateState.Failed : UpdateState.Unavailable);
-        _updates.RequestCheck();
         ShowTrayStatus("Could not restart to update.");
         return false;
     }
