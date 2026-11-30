@@ -48,7 +48,15 @@ public partial class ScreenshotApp
         if (!text.IsKeyboardFocused)
             throw new InvalidOperationException("Inline text editing did not focus the image textbox.");
         SaveView(editor, output, "editor-inline-text.png");
-        editor.FinishInlineText(apply: true);
+        if (testInput)
+        {
+            var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+            await ClickCanvas(surface, new Point(380, 200));
+            if (text.IsVisible || ((RadioButton)editor.FindName("SelectTool")).IsChecked != true)
+                throw new InvalidOperationException("Clicking outside inline text did not activate the selection tool.");
+        }
+        else
+            editor.FinishInlineText(apply: true);
         Click(editor, "SaveButton");
         if (CaptureStore.LoadEdits(capture).Annotations[^1] is not
             { Text: "Summarize this section.", Outline: true, Font: AnnotationFont.Serif })
@@ -97,6 +105,15 @@ public partial class ScreenshotApp
         await PressZoom(0xBD);
         if (zoom.Text != original)
             throw new InvalidOperationException("Ctrl+Minus on the main keyboard did not zoom out.");
+        await MoveMouse(surface, new Point(surface.Width / 2, surface.Height / 2));
+        mouse_event(0x0800, 0, 0, 120, 0);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (zoom.Text == original)
+            throw new InvalidOperationException("The mouse wheel did not zoom over the editor image.");
+        mouse_event(0x0800, 0, 0, unchecked((uint)-120), 0);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("The mouse wheel did not restore the previous zoom.");
 
         static async Task PressZoom(byte key, bool shift = false)
         {
@@ -111,6 +128,129 @@ public partial class ScreenshotApp
             keybd_event(0x11, 0, 2, 0);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
+    }
+
+    private static async Task VerifyDrawingGestures(BitmapSource page, CaptureStore store, ToolPresets presets)
+    {
+        var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
+        var line = presets.Get(AnnotationKind.Line, 0).CreateAnnotation(AnnotationKind.Line,
+            [new(80, 100), new(220, 100)], 0);
+        CaptureStore.SaveEdits(capture, new CaptureEdits([line]));
+        var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
+        ShowForScreenshot(editor, activate: true);
+        var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        var highlight = (RadioButton)editor.FindName("HighlightTool");
+        var lineMiddle = new Point(150, 100);
+        var lineOnly = new Point(110, 100);
+        highlight.IsChecked = true;
+
+        await ClickCanvas(surface, lineMiddle);
+        await PressDelete();
+        if (SaveAnnotations().Length != 0)
+            throw new InvalidOperationException("Clicking an existing element with Highlight active did not select it.");
+        Click(editor, "UndoButton");
+
+        await DragCanvas(lineMiddle, new Point(240, 150));
+        if (SaveAnnotations() is not [{ Kind: AnnotationKind.Line }, { Kind: AnnotationKind.Highlight }])
+            throw new InvalidOperationException("Dragging from an existing element did not draw a highlight.");
+
+        var menu = surface.ContextMenu;
+        await ClickCanvas(surface, lineOnly, right: true);
+        if (!menu.IsOpen || highlight.IsChecked != true ||
+            menu.Items[2] is not MenuItem { Header: "Remove", Icon: not null } remove)
+            throw new InvalidOperationException("The element context menu did not offer Remove with Highlight active.");
+        await PressDelete();
+        if (menu.IsOpen || SaveAnnotations() is not [{ Kind: AnnotationKind.Highlight }])
+            throw new InvalidOperationException("Delete did not remove the selection while the context menu was open.");
+
+        Click(editor, "UndoButton");
+        await ClickCanvas(surface, lineOnly, right: true);
+        remove.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if (SaveAnnotations() is not [{ Kind: AnnotationKind.Highlight }])
+            throw new InvalidOperationException("Remove did not delete the selected element.");
+
+        ((RadioButton)editor.FindName("ArrowTool")).IsChecked = true;
+        await DragCanvas(new Point(330, 215), new Point(475, 311), modifier: 0x10);
+        var arrow = SaveAnnotations()[^1];
+        var dx = arrow.Points[1].X - arrow.Points[0].X;
+        var dy = arrow.Points[1].Y - arrow.Points[0].Y;
+        if (arrow.Kind != AnnotationKind.Arrow || Math.Abs(dx - dy) > 0.01 || dx <= 0)
+            throw new InvalidOperationException("Holding Shift did not snap the arrow to 45 degrees.");
+
+        ((RadioButton)editor.FindName("SelectTool")).IsChecked = true;
+        await ClickCanvas(surface, new Point(arrow.Points[0].X, arrow.Points[0].Y));
+        var end = new Point(arrow.Points[1].X, arrow.Points[1].Y);
+        await DragCanvas(end, end + new Vector(35, -56));
+        var changed = SaveAnnotations()[^1];
+        if (changed.Points[0] != arrow.Points[0] || changed.Style != arrow.Style ||
+            Math.Abs(changed.Points[1].X - end.X - 35) > 2 || Math.Abs(changed.Points[1].Y - end.Y + 56) > 2)
+            throw new InvalidOperationException("Dragging an arrow endpoint did not keep the other end and the style fixed.");
+
+        var box = AnnotationGraphics.CreateLocal(SaveAnnotations()[0]).Bounds;
+        await ClickCanvas(surface, new Point(box.X + box.Width / 2, box.Y + box.Height / 2));
+        await DragCanvas(box.BottomRight, box.BottomRight + new Vector(40, 5));
+        var proportional = AnnotationGraphics.Placement(SaveAnnotations()[0]);
+        if (proportional.M11 <= 1 || Math.Abs(proportional.M11 - proportional.M22) > 0.01)
+            throw new InvalidOperationException("Resizing without a modifier did not preserve proportions.");
+        var corner = proportional.Transform(box.BottomRight);
+        await DragCanvas(corner, corner + new Vector(40, 5), modifier: 0x11);
+        var free = AnnotationGraphics.Placement(SaveAnnotations()[0]);
+        if (free.M11 <= proportional.M11 || Math.Abs(free.M11 - free.M22) < 0.05)
+            throw new InvalidOperationException("Holding Ctrl did not unlock proportional resizing.");
+        editor.Close();
+        Console.WriteLine("Verified click selection, both removal actions, angle snapping, and endpoint dragging.");
+
+        Annotation[] SaveAnnotations()
+        {
+            Click(editor, "SaveButton");
+            return CaptureStore.LoadEdits(capture).Annotations;
+        }
+
+        async Task DragCanvas(Point start, Point end, byte modifier = 0)
+        {
+            await MoveMouse(surface, start);
+            if (modifier != 0)
+                keybd_event(modifier, 0, 0, 0);
+            mouse_event(0x0002, 0, 0, 0, 0);
+            try
+            {
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                await MoveMouse(surface, end);
+            }
+            finally
+            {
+                mouse_event(0x0004, 0, 0, 0, 0);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (modifier != 0)
+                {
+                    keybd_event(modifier, 0, 2, 0);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                }
+            }
+        }
+
+        static async Task PressDelete()
+        {
+            keybd_event(0x2E, 0, 1, 0);
+            keybd_event(0x2E, 0, 3, 0);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private static async Task ClickCanvas(EditorSurface surface, Point point, bool right = false)
+    {
+        await MoveMouse(surface, point);
+        mouse_event(right ? 0x0008u : 0x0002u, 0, 0, 0, 0);
+        mouse_event(right ? 0x0010u : 0x0004u, 0, 0, 0, 0);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+    }
+
+    private static async Task MoveMouse(EditorSurface surface, Point point)
+    {
+        var screen = surface.PointToScreen(point);
+        if (!SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y)))
+            throw new InvalidOperationException("Could not position the mouse in the editor.");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
     private static void VerifyObscureOptions(Window owner, Annotation pixelate)

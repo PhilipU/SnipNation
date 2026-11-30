@@ -15,8 +15,12 @@ internal static class Program
 
         using var instance = new Mutex(false, @"Local\SnipNation", out var primary);
         var locator = VelopackLocator.CreateDefaultForPlatform();
-        if (primary && args.Length == 0 && new UpdateService(locator, UserSettings.LoadPreferences().UpdateChannel).ApplyPreparedUpdateOnLaunch())
-            return 0;
+        if (primary && args.Length == 0)
+        {
+            var preferences = UserSettings.LoadPreferences();
+            if (new UpdateService(locator, preferences.UpdateChannel, preferences.AutomaticUpdates).ApplyPreparedUpdateOnLaunch())
+                return 0;
+        }
 
         VelopackApp.Build()
             .SetLocator(locator)

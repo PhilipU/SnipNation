@@ -22,17 +22,17 @@ Download the [Stable installer](https://github.com/philipthamm/SnipNation/releas
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
 3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it.
-4. Pick one of the 12 presets for an annotation tool. With **Text**, click the image and type directly on it. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation and choose **Settings** to preview and change its style.
-5. Zoom with **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
+4. Pick one of the 12 presets for an annotation tool. With **Text**, type directly on the image and click outside the text to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
+5. Zoom with the mouse wheel over the image or with **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
 6. Press **Ctrl+S** to save your edits or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 
 Choose **Windows controls**, pick a preset, and click or drag to place it. In **Select** mode, double-click a control to edit its text or state.
 
-Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Shift** to keep its proportions. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
+Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Ctrl** while resizing to change its proportions. Drag either endpoint to adjust a selected arrow or line. Hold **Shift** while drawing an arrow or line to snap to 45° increments. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
 
-In the gallery footer, open **Settings** to choose a screenshot folder, select **Stable** or **Beta**, or register **Print Screen** again. SnipNation checks for updates at launch and every five minutes. It applies prepared updates on the next start. Click the checkmark in the gallery to restart and apply an update immediately.
+Open **Settings** in the gallery footer to choose a screenshot folder, select **Stable** or **Beta**, toggle **Automatic updates**, or register **Print Screen** again. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
 
 [Connect SnipNation to an MCP client](MCP.md)
 
@@ -49,7 +49,7 @@ In the gallery footer, open **Settings** to choose a screenshot folder, select *
   <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, the total screenshot count, and update controls">
 </p>
 
-![SnipNation settings showing the screenshot folder, the Stable update channel, and the Print Screen registration button](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/settings.png)
+![SnipNation settings showing the screenshot folder, the Stable update channel, automatic updates, and Print Screen registration](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/settings.png)
 
 **Arrows, lines, and freehand**
 

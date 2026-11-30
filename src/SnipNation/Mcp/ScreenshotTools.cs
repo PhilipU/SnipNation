@@ -243,6 +243,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         if (!_editors.TryGetValue(capture, out var editor))
         {
             editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
+            UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
             editor.OpenImageRequested += async () =>
             {
                 if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)

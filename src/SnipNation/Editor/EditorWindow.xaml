@@ -5,7 +5,8 @@
         Title="SnipNation" Width="960" Height="660" MinWidth="520" MinHeight="360"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource BrandFont}" FontSize="13"
         Background="{StaticResource PaneBrush}" Foreground="{StaticResource InkBrush}"
-        Icon="/SnipNation;component/Assets/SnipNation.ico" UseLayoutRounding="True" PreviewKeyDown="EditorKeyDown">
+        Icon="/SnipNation;component/Assets/SnipNation.ico" UseLayoutRounding="True" PreviewKeyDown="EditorKeyDown"
+        PreviewKeyUp="RefreshGestureForModifier">
     <Window.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
         <Style TargetType="RadioButton" BasedOn="{StaticResource EditorModeButton}">

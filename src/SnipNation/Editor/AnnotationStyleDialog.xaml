@@ -23,42 +23,6 @@
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Border Background="{StaticResource PaneBrush}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border x:Name="Box" Width="21" Height="21" CornerRadius="4" BorderThickness="1"
-                                        BorderBrush="{StaticResource DividerBrush}" Margin="0,0,9,0">
-                                    <Path x:Name="Tick" Width="13" Height="13" Stretch="Uniform"
-                                          Data="{editor:SvgIcon apply}" Stroke="{StaticResource PaneBrush}"
-                                          StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
-                                </Border>
-                                <ContentPresenter VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource InkBrush}" />
-                                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style TargetType="Button" BasedOn="{StaticResource EditorIconButton}" />
     </Window.Resources>
     <Border Padding="16" Background="{StaticResource PaneBrush}">
