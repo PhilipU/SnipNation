@@ -68,8 +68,10 @@ public partial class ScreenshotApp
         {
             Click(editor, "UndoButton");
             Click(editor, "UndoButton");
-            if (save.IsEnabled)
-                throw new InvalidOperationException("Undo did not restore the screenshot before pasting.");
+            Click(editor, "SaveButton");
+            var undone = CaptureStore.ReadEdits(capture);
+            if (undone.Edits.Annotations.Length != 0 || undone.Redo.Length != 2)
+                throw new InvalidOperationException("Undo did not restore the screenshot before pasting and retain both redo steps.");
             Click(editor, "RedoButton");
             Click(editor, "RedoButton");
         }
