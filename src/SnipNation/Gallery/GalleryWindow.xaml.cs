@@ -27,6 +27,7 @@ public partial class GalleryWindow : Window
     private DispatcherOperation? _dismiss;
     private nint _mouseHook;
     private int _insideButtonUp;
+    private int _outsideButtonUp;
     private bool _updateReady;
     private bool _closing;
 
@@ -175,6 +176,7 @@ public partial class GalleryWindow : Window
             _mouseHook = 0;
         }
         _insideButtonUp = 0;
+        _outsideButtonUp = 0;
         _dismiss?.Abort();
         _dismiss = null;
     }
@@ -190,14 +192,19 @@ public partial class GalleryWindow : Window
                 case 0x0204: // WM_RBUTTONDOWN
                 case 0x0207: // WM_MBUTTONDOWN
                 case 0x020B: // WM_XBUTTONDOWN
-                    _insideButtonUp = IsOutside(data) ? 0 : input + 1;
+                    var outside = IsOutside(data);
+                    _insideButtonUp = outside ? 0 : input + 1;
+                    _outsideButtonUp = outside ? input + 1 : 0;
                     break;
                 case LeftButtonUp:
                 case 0x0205: // WM_RBUTTONUP
                 case 0x0208: // WM_MBUTTONUP
                 case 0x020C: // WM_XBUTTONUP
-                    if (input != _insideButtonUp && IsOutside(data))
+                    var releasedOutsidePress = input == _outsideButtonUp;
+                    if (input != _insideButtonUp && (IsOutside(data) || (releasedOutsidePress && !IsActive)))
                         _dismiss ??= Dispatcher.InvokeAsync(Hide, DispatcherPriority.Background);
+                    if (releasedOutsidePress)
+                        _outsideButtonUp = 0;
                     _insideButtonUp = 0;
                     break;
             }
@@ -254,7 +261,8 @@ public partial class GalleryWindow : Window
             _dismiss ??= Dispatcher.InvokeAsync(() =>
             {
                 _dismiss = null;
-                if (!IsActive)
+                // Let the outside window finish the click that activated it.
+                if (!IsActive && _outsideButtonUp == 0)
                     Hide();
             }, DispatcherPriority.Background);
         }
