@@ -487,12 +487,21 @@ public partial class ScreenshotApp
         };
         var hadCursor = NativeMethods.GetCursorPos(out var cursor);
         ShowForScreenshot(target, activate: true);
+        var targetHandle = new WindowInteropHelper(target).Handle;
         try
         {
-            foreach (var activate in new[] { true, false })
+            foreach (var (activate, overlap) in new[] { (true, false), (false, false), (false, true) })
             {
                 target.Activate();
-                gallery.Present(activate, new WindowInteropHelper(target).Handle);
+                gallery.Present(activate, targetHandle);
+                if (overlap)
+                {
+                    const int topmost = -1;
+                    const uint noActivateOrSize = 0x0011;
+                    if (!NativeMethods.GetWindowRect(gallery.Handle, out var bounds) ||
+                        !NativeMethods.SetWindowPos(targetHandle, topmost, bounds.Left + 24, bounds.Top + 24, 0, 0, noActivateOrSize))
+                        throw new InvalidOperationException("Could not place the target window over the gallery.");
+                }
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 if (gallery.IsActive != activate)
                     throw new InvalidOperationException("Could not set gallery activation for the outside click test.");
@@ -525,7 +534,8 @@ public partial class ScreenshotApp
                 catch (TimeoutException error)
                 {
                     throw new InvalidOperationException($"The outside click did not dismiss the gallery and reach the target " +
-                        $"(initially active: {activate}, dismissed: {dismissed.Task.IsCompleted}, clicked: {clicked.Task.IsCompleted}).", error);
+                        $"(initially active: {activate}, overlapping target: {overlap}, " +
+                        $"dismissed: {dismissed.Task.IsCompleted}, clicked: {clicked.Task.IsCompleted}).", error);
                 }
                 finally
                 {

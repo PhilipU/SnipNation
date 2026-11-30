@@ -20,12 +20,13 @@ namespace SnipNation.Gallery;
 public partial class GalleryWindow : Window
 {
     internal const int HistoryLimit = 36;
+    private const int LeftButtonUp = 0x0202;
     private readonly ObservableCollection<GalleryItem> _items = [];
     private readonly NativeMethods.HookCallback _mouse;
     private readonly string _runningVersion;
     private DispatcherOperation? _dismiss;
     private nint _mouseHook;
-    private nint _outsidePress;
+    private int _insideButtonUp;
     private bool _updateReady;
     private bool _closing;
 
@@ -39,7 +40,11 @@ public partial class GalleryWindow : Window
         _mouse = TrackOutsideClick;
         InitializeComponent();
         PreviewList.ItemsSource = _items;
-        IsVisibleChanged += (_, _) => WatchOutsideClicks();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+                StopWatchingOutsideClicks();
+        };
         Closed += (_, _) => StopWatchingOutsideClicks();
         SetUpdateState(UpdateState.Unavailable);
     }
@@ -54,7 +59,7 @@ public partial class GalleryWindow : Window
     internal nint PreviousForeground { get; private set; }
     internal nint Handle => new WindowInteropHelper(this).Handle;
 
-    internal void Present(bool activate, nint previousForeground)
+    internal void Present(bool activate, nint previousForeground, bool fromTrayClick = false)
     {
         if (previousForeground != Handle)
             PreviousForeground = previousForeground;
@@ -62,6 +67,10 @@ public partial class GalleryWindow : Window
 
         if (!IsVisible)
             Show();
+        if (fromTrayClick)
+            _insideButtonUp = LeftButtonUp;
+        if (_mouseHook == 0)
+            WatchOutsideClicks();
         ScrollToNewest();
         if (activate)
             Activate();
@@ -152,12 +161,6 @@ public partial class GalleryWindow : Window
 
     private void WatchOutsideClicks()
     {
-        if (!IsVisible)
-        {
-            StopWatchingOutsideClicks();
-            return;
-        }
-
         const int lowLevelMouse = 14;
         _mouseHook = NativeMethods.SetWindowsHookEx(lowLevelMouse, _mouse, NativeMethods.GetModuleHandle(null), 0);
         if (_mouseHook == 0)
@@ -171,7 +174,7 @@ public partial class GalleryWindow : Window
             NativeMethods.UnhookWindowsHookEx(_mouseHook);
             _mouseHook = 0;
         }
-        _outsidePress = 0;
+        _insideButtonUp = 0;
         _dismiss?.Abort();
         _dismiss = null;
     }
@@ -180,22 +183,22 @@ public partial class GalleryWindow : Window
     {
         if (code >= 0)
         {
-            switch ((int)message)
+            var input = (int)message;
+            switch (input)
             {
                 case 0x0201: // WM_LBUTTONDOWN
                 case 0x0204: // WM_RBUTTONDOWN
                 case 0x0207: // WM_MBUTTONDOWN
                 case 0x020B: // WM_XBUTTONDOWN
-                    _outsidePress = IsOutside(Marshal.PtrToStructure<NativeMethods.NativePoint>(data)) ? message : 0;
+                    _insideButtonUp = IsOutside(data) ? 0 : input + 1;
                     break;
-                default:
-                    if (_outsidePress != 0 && message == _outsidePress + 1)
-                    {
-                        _outsidePress = 0;
-                        if (IsOutside(Marshal.PtrToStructure<NativeMethods.NativePoint>(data)))
-                            // Let the original click reach its target before hiding the gallery.
-                            _dismiss ??= Dispatcher.InvokeAsync(Hide, DispatcherPriority.Background);
-                    }
+                case LeftButtonUp:
+                case 0x0205: // WM_RBUTTONUP
+                case 0x0208: // WM_MBUTTONUP
+                case 0x020C: // WM_XBUTTONUP
+                    if (input != _insideButtonUp && IsOutside(data))
+                        _dismiss ??= Dispatcher.InvokeAsync(Hide, DispatcherPriority.Background);
+                    _insideButtonUp = 0;
                     break;
             }
         }
@@ -203,14 +206,13 @@ public partial class GalleryWindow : Window
         return NativeMethods.CallNextHookEx(_mouseHook, code, message, data);
     }
 
-    private bool IsOutside(NativeMethods.NativePoint point) =>
-        !ContainsPoint(Handle, point) &&
-        !(PreviewList.ContextMenu is { IsOpen: true } menu && PresentationSource.FromVisual(menu) is HwndSource popup &&
-            ContainsPoint(popup.Handle, point));
-
-    private static bool ContainsPoint(nint window, NativeMethods.NativePoint point) =>
-        NativeMethods.GetWindowRect(window, out var bounds) && point.X >= bounds.Left && point.X < bounds.Right &&
-        point.Y >= bounds.Top && point.Y < bounds.Bottom;
+    private bool IsOutside(nint data)
+    {
+        var target = NativeMethods.TopLevelWindowAt(Marshal.PtrToStructure<NativeMethods.NativePoint>(data));
+        return target != Handle &&
+            !(PreviewList.ContextMenu is { IsOpen: true } menu && PresentationSource.FromVisual(menu) is HwndSource popup &&
+                target == popup.Handle);
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
