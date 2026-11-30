@@ -147,6 +147,17 @@ public partial class ScreenshotApp
 
         async Task TurnWheel(int delta)
         {
+            if (!NativeMethods.GetCursorPos(out var location))
+                throw new InvalidOperationException("Could not read the pointer before sending wheel input.");
+            var screen = new Point(location.X, location.Y);
+            var deadline = Environment.TickCount64 + 3000;
+            while (!surface.IsMouseOver || (surface.PointToScreen(Mouse.GetPosition(surface)) - screen).Length > 1)
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException("The editor did not receive the mouse move before wheel input.");
+                await Task.Delay(15);
+            }
+
             var layout = (FrameworkElement)editor.FindName("ImageLayout");
             var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             MouseWheelEventHandler onWheel = (_, args) =>
@@ -160,6 +171,10 @@ public partial class ScreenshotApp
                 mouse_event(0x0800, 0, 0, unchecked((uint)delta), 0);
                 await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"The editor did not handle wheel input with delta {delta}.", error);
             }
             finally
             {
