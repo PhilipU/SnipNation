@@ -147,7 +147,10 @@ public sealed class CaptureStoreTests : IDisposable
             [{"kind":"Text","points":[{"x":45,"y":35}],"argb":4279572252,"size":24,"text":"Lorem ipsum"}]
             """);
 
-        var original = CaptureStore.LoadEdits(capture);
+        var legacy = CaptureStore.ReadEdits(capture);
+        Assert.Empty(legacy.Undo);
+        Assert.Empty(legacy.Redo);
+        var original = legacy.Edits;
         var firstCrop = original.CropTo(new PixelRect(10, 5, 120, 80));
         var secondCrop = firstCrop.CropTo(new PixelRect(20, 10, 80, 50));
         CaptureStore.SaveEdits(capture, secondCrop);
@@ -200,6 +203,39 @@ public sealed class CaptureStoreTests : IDisposable
         Assert.Equal(chosenFolder, Path.GetDirectoryName(current.DirectoryPath));
         Assert.Equal(current, Assert.Single(new CaptureStore(chosenFolder).Recent(36)));
         Assert.Equal(previous, Assert.Single(new CaptureStore(defaultFolder).Recent(36)));
+    }
+
+    [Fact]
+    public void EditHistoryRoundTripsPerImageAndChangesItsRevision()
+    {
+        var store = new CaptureStore(_root);
+        var capture = store.SaveCapture(stream => stream.Write("original"u8));
+        var other = store.SaveCapture(stream => stream.Write("other"u8));
+        var empty = new CaptureEdits([]);
+        var marked = empty.Add(new Annotation(AnnotationKind.Text, [new(45, 35)], 0xFF15171C, 24, "Lorem ipsum"));
+        var cropped = marked.CropTo(new PixelRect(10, 5, 120, 80));
+        var previous = CaptureStore.SaveEdits(capture, cropped);
+        var legacy = CaptureStore.ReadEdits(capture);
+        Assert.Empty(legacy.Undo);
+        Assert.Empty(legacy.Redo);
+
+        var revision = CaptureStore.SaveEdits(capture, cropped, previous,
+            undo: [marked, empty], redo: [cropped.RemoveAt(0)]);
+        var reopened = CaptureStore.ReadEdits(new CaptureStore(_root).Find(capture.Id)!);
+
+        Assert.NotEqual(previous, revision);
+        Assert.Equal(revision, reopened.Revision);
+        Assert.Equal(cropped.Crop, reopened.Edits.Crop);
+        Assert.Equal("Lorem ipsum", Assert.Single(reopened.Edits.Annotations).Text);
+        Assert.Collection(reopened.Undo,
+            first => Assert.Equal(new ImagePoint(45, 35), Assert.Single(Assert.Single(first.Annotations).Points)),
+            second => Assert.Empty(second.Annotations));
+        var next = Assert.Single(reopened.Redo);
+        Assert.Equal(cropped.Crop, next.Crop);
+        Assert.Empty(next.Annotations);
+        Assert.Empty(CaptureStore.ReadEdits(other).Undo);
+        Assert.Empty(CaptureStore.ReadEdits(other).Redo);
+        Assert.Throws<CaptureEditConflictException>(() => CaptureStore.SaveEdits(capture, cropped, previous));
     }
 
     [Fact]

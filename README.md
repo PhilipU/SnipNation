@@ -23,8 +23,8 @@ Download the [Stable installer](https://github.com/philipthamm/SnipNation/releas
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
 3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it. Click outside the gallery or switch to another window to hide it.
 4. Pick one of the 12 presets for an annotation tool. With **Text**, type directly on the image and click outside the text to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
-5. Zoom with the mouse wheel over the image or with **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
-6. Close the editor to save your edits. Press **Ctrl+S** to save while you work or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
+5. Zoom around the pointer with the mouse wheel or use **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
+6. Close the editor to save your edits and undo history with the image. Press **Ctrl+S** to save while you work or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
 Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
 

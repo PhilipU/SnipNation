@@ -149,6 +149,7 @@ public partial class ScreenshotApp : Application
             await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             VerifyEditorSaveOnClose(firstPage, store, presets);
+            VerifyEditorEditHistory(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
             await VerifyGalleryDismissal(drawing);
         }
@@ -296,6 +297,8 @@ public partial class ScreenshotApp : Application
             throw new InvalidOperationException("A conflicting edit was overwritten or the editor closed without reporting the conflict.");
         Click(editor, "UndoButton");
         editor.Close();
+        if (editor.IsVisible || CaptureStore.ReadEdits(capture).Revision != revision)
+            throw new InvalidOperationException("The editor could not close after undoing the conflicting edit.");
         Console.WriteLine("Verified saving inline text on close and keeping the editor open on a save conflict.");
 
         EditorWindow OpenEditor()
@@ -303,6 +306,43 @@ public partial class ScreenshotApp : Application
             var window = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
             ShowForScreenshot(window);
             window.StartInlineText(annotation);
+            return window;
+        }
+    }
+
+    private static void VerifyEditorEditHistory(BitmapSource page, CaptureStore store, ToolPresets presets)
+    {
+        var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
+        var mark = presets.Get(AnnotationKind.Text, 0).CreateAnnotation(AnnotationKind.Text, [new(60, 110)], 0);
+        var editor = OpenEditor();
+        editor.InsertAnnotation(mark with { Text = "First edit" });
+        Click(editor, "SaveButton");
+        editor.InsertAnnotation(mark with { Text = "Second edit" });
+        Click(editor, "UndoButton");
+        if (!((Button)editor.FindName("SaveButton")).IsEnabled)
+            throw new InvalidOperationException("A change to the redo history alone did not enable saving.");
+        editor.Close();
+
+        editor = OpenEditor();
+        if (!((Button)editor.FindName("UndoButton")).IsEnabled || !((Button)editor.FindName("RedoButton")).IsEnabled)
+            throw new InvalidOperationException("Reopening the image did not restore both editing histories.");
+        Click(editor, "UndoButton");
+        Click(editor, "SaveButton");
+        if (CaptureStore.LoadEdits(capture).Annotations.Length != 0)
+            throw new InvalidOperationException("Undo did not restore the image before the first edit.");
+        Click(editor, "RedoButton");
+        Click(editor, "RedoButton");
+        editor.Close();
+        if (!CaptureStore.LoadEdits(capture).Annotations.Select(annotation => annotation.Text)
+                .SequenceEqual(["First edit", "Second edit"]))
+            throw new InvalidOperationException("Redo did not restore the saved edits in order.");
+
+        Console.WriteLine("Verified undo and redo across editor sessions, including a saved history-only change.");
+
+        EditorWindow OpenEditor()
+        {
+            var window = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
+            ShowForScreenshot(window);
             return window;
         }
     }

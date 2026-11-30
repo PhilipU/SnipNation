@@ -19,13 +19,13 @@ public partial class EditorWindow : Window
     private readonly BitmapSource _original;
     private readonly EditorSurface _surface;
     private readonly ScaleTransform _scale = new(1, 1);
-    private readonly Stack<CaptureEdits> _undo = new();
-    private readonly Stack<CaptureEdits> _redo = new();
+    private readonly Stack<CaptureEdits> _undo;
+    private readonly Stack<CaptureEdits> _redo;
     private readonly List<ImagePoint> _stroke = [];
     private BitmapSource _image;
     private CaptureEdits _edits;
-    private CaptureEdits _saved;
-    private string _savedRevision;
+    private SavedCaptureEdits _saved;
+    private bool _isDirty;
     private AnnotationKind? _tool;
     private int _selected = -1;
     private ImagePoint? _anchor;
@@ -46,8 +46,13 @@ public partial class EditorWindow : Window
         _capture = capture;
         _original = original;
         _presets = presets;
-        _edits = _saved = document.Edits;
-        _savedRevision = document.Revision;
+        if (document.Undo.Concat(document.Redo).Any(edits => edits.Crop is { } crop &&
+                !crop.FitsWithin(original.PixelWidth, original.PixelHeight)))
+            throw new InvalidDataException("The edit history contains a crop outside the original screenshot.");
+        _saved = document;
+        _edits = document.Edits;
+        _undo = new Stack<CaptureEdits>(document.Undo.Reverse());
+        _redo = new Stack<CaptureEdits>(document.Redo.Reverse());
         _image = Images.Crop(original, _edits.Crop);
         _surface = new EditorSurface(_image) { Cursor = Cursors.Arrow };
         InitializeComponent();
@@ -92,7 +97,6 @@ public partial class EditorWindow : Window
 
     private Annotation[] Annotations => _edits.Annotations;
     private Annotation? SelectedAnnotation => _selected >= 0 ? Annotations[_selected] : null;
-    private bool IsDirty => _edits != _saved;
     private bool IsCropping => CropButton.IsChecked == true;
     private bool IsTransforming => _tool is null || _elementHandle is not null;
     private bool DrawsByDragging => _tool is AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Freehand
@@ -107,7 +111,7 @@ public partial class EditorWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         FinishInlineText(apply: true);
-        e.Cancel = _applying || !Save();
+        e.Cancel = _applying || !Save(closing: true);
         base.OnClosing(e);
     }
 
@@ -458,6 +462,7 @@ public partial class EditorWindow : Window
     {
         var imageChanged = edits.Crop != _edits.Crop;
         _edits = edits;
+        _isDirty = edits != _saved.Edits || !_undo.SequenceEqual(_saved.Undo) || !_redo.SequenceEqual(_saved.Redo);
         if (imageChanged)
         {
             _image = Images.Crop(_original, edits.Crop);
@@ -471,7 +476,7 @@ public partial class EditorWindow : Window
     {
         UndoButton.IsEnabled = _undo.Count > 0;
         RedoButton.IsEnabled = _redo.Count > 0;
-        SaveButton.IsEnabled = IsDirty;
+        SaveButton.IsEnabled = _isDirty;
         ApplyCropButton.IsEnabled = _cropSelection is not null && _anchor is null;
         if (_textEdit is { } text)
             _surface.SetView(Annotations, _textIndex, text with { Text = InlineText.Text }, _textIndex >= 0, _scale.ScaleX,
@@ -480,15 +485,18 @@ public partial class EditorWindow : Window
             _surface.SetView(Annotations, _selected, _preview, IsTransforming, _scale.ScaleX, _cropSelection);
     }
 
-    private bool Save()
+    private bool Save(bool closing = false)
     {
-        if (!IsDirty)
+        if (!_isDirty)
             return true;
 
         try
         {
-            _savedRevision = CaptureStore.SaveEdits(_capture, _edits, _savedRevision);
-            _saved = _edits;
+            var undo = _undo.ToArray();
+            var redo = _redo.ToArray();
+            var revision = CaptureStore.SaveEdits(_capture, _edits, _saved.Revision, undo, redo);
+            _saved = new SavedCaptureEdits(_edits, revision) { Undo = undo, Redo = redo };
+            _isDirty = false;
             SetStatus(null);
             UpdateView();
             Saved?.Invoke();
@@ -496,6 +504,8 @@ public partial class EditorWindow : Window
         }
         catch (CaptureEditConflictException)
         {
+            if (closing && _edits == _saved.Edits)
+                return true;
             SetStatus("This screenshot was edited elsewhere. Reopen it to load the saved edits.");
             return false;
         }
@@ -675,10 +685,21 @@ public partial class EditorWindow : Window
 
     private void ZoomWithWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_anchor is not null || !new Rect(_surface.RenderSize).Contains(e.GetPosition(_surface)))
+        var point = e.GetPosition(_surface);
+        if (_anchor is not null || !new Rect(_surface.RenderSize).Contains(point))
             return;
 
+        var before = _surface.TranslatePoint(point, Viewport);
+        var scale = _scale.ScaleX;
         ZoomBy(Math.Pow(ZoomStep, e.Delta / 120.0));
+        if (_scale.ScaleX != scale)
+        {
+            Viewport.UpdateLayout();
+            var after = _surface.TranslatePoint(point, Viewport);
+            Viewport.ScrollToHorizontalOffset(Viewport.HorizontalOffset + after.X - before.X);
+            Viewport.ScrollToVerticalOffset(Viewport.VerticalOffset + after.Y - before.Y);
+            Viewport.UpdateLayout();
+        }
         e.Handled = true;
     }
 

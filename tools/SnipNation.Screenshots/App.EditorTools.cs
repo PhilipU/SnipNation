@@ -107,14 +107,58 @@ public partial class ScreenshotApp
         if (zoom.Text != original)
             throw new InvalidOperationException("Ctrl+Minus on the main keyboard did not zoom out.");
         await MoveMouse(surface, new Point(surface.Width / 2, surface.Height / 2));
-        mouse_event(0x0800, 0, 0, 120, 0);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await TurnWheel(120);
         if (zoom.Text == original)
             throw new InvalidOperationException("The mouse wheel did not zoom over the editor image.");
-        mouse_event(0x0800, 0, 0, unchecked((uint)-120), 0);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await TurnWheel(-120);
         if (zoom.Text != original)
             throw new InvalidOperationException("The mouse wheel did not restore the previous zoom.");
+
+        await TurnWheel(480);
+        var viewport = (ScrollViewer)editor.FindName("Viewport");
+        viewport.ScrollToHorizontalOffset(viewport.ScrollableWidth / 2);
+        viewport.ScrollToVerticalOffset(viewport.ScrollableHeight / 2);
+        viewport.UpdateLayout();
+        if (viewport.HorizontalOffset <= 0 || viewport.VerticalOffset <= 0)
+            throw new InvalidOperationException("Could not scroll the editor image to test anchored zoom.");
+        await MoveMouse(viewport, new Point(viewport.ViewportWidth * 0.65, viewport.ViewportHeight * 0.38));
+        var point = Mouse.GetPosition(surface);
+        var anchor = surface.PointToScreen(point);
+        await TurnWheel(120);
+        VerifyAnchor();
+        await TurnWheel(-120);
+        VerifyAnchor();
+        await TurnWheel(-480);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("The mouse wheel did not return to the initial zoom.");
+        Console.WriteLine("Verified that mouse wheel zoom keeps the image point beneath the pointer in place.");
+
+        void VerifyAnchor()
+        {
+            if ((surface.PointToScreen(point) - anchor).Length > 2)
+                throw new InvalidOperationException("The image point beneath the pointer moved during mouse wheel zoom.");
+        }
+
+        async Task TurnWheel(int delta)
+        {
+            var layout = (FrameworkElement)editor.FindName("ImageLayout");
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            MouseWheelEventHandler onWheel = (_, args) =>
+            {
+                if (args.Delta == delta && args.Handled)
+                    received.TrySetResult();
+            };
+            layout.AddHandler(Mouse.PreviewMouseWheelEvent, onWheel, handledEventsToo: true);
+            try
+            {
+                mouse_event(0x0800, 0, 0, unchecked((uint)delta), 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            finally
+            {
+                layout.RemoveHandler(Mouse.PreviewMouseWheelEvent, onWheel);
+            }
+        }
 
         static async Task PressZoom(byte key, bool shift = false)
         {

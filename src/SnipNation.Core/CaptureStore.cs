@@ -12,13 +12,18 @@ public sealed record CaptureFile(string DirectoryPath)
     public string AnnotationPath => Path.Combine(DirectoryPath, "annotations.json");
 }
 
-public sealed record SavedCaptureEdits(CaptureEdits Edits, string Revision);
+public sealed record SavedCaptureEdits(CaptureEdits Edits, string Revision)
+{
+    public CaptureEdits[] Undo { get; init; } = [];
+    public CaptureEdits[] Redo { get; init; } = [];
+}
 
 public sealed class CaptureEditConflictException() : IOException("Screenshot edits changed. Read the current revision and try again.");
 
 public sealed class CaptureStore(string root)
 {
     private const string TimestampFormat = "yyyyMMdd'T'HHmmssfff'Z'";
+    private sealed record EditDocument(Annotation[] Annotations, PixelRect? Crop, CaptureEdits[] Undo, CaptureEdits[] Redo);
 
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -88,33 +93,66 @@ public sealed class CaptureStore(string root)
                 DateTimeStyles.AssumeUniversal, out _);
     }
 
-    public static CaptureEdits LoadEdits(CaptureFile capture) => ReadEdits(capture).Edits;
+    public static CaptureEdits LoadEdits(CaptureFile capture) => ReadEdits(capture, includeHistory: false).Edits;
 
-    public static SavedCaptureEdits ReadEdits(CaptureFile capture)
+    public static SavedCaptureEdits ReadEdits(CaptureFile capture, bool includeHistory = true)
+    {
+        using var stream = OpenEdits(capture);
+        if (stream is null)
+            return new SavedCaptureEdits(new CaptureEdits([]), "0");
+
+        var revision = Convert.ToHexString(SHA256.HashData(stream));
+        stream.Position = 0;
+        using var document = JsonDocument.Parse(stream);
+        var content = document.RootElement;
+        var edits = content.ValueKind == JsonValueKind.Array
+            ? new CaptureEdits(content.Deserialize<Annotation[]>(JsonOptions)!)
+            : content.Deserialize<CaptureEdits>(JsonOptions);
+        if (edits is null || !IsValidEdits(edits))
+            throw new InvalidDataException("Invalid screenshot edits.");
+
+        return new SavedCaptureEdits(edits, revision)
+        {
+            Undo = includeHistory ? ReadEditStack(content, "undo") : [],
+            Redo = includeHistory ? ReadEditStack(content, "redo") : []
+        };
+    }
+
+    private static CaptureEdits[] ReadEditStack(JsonElement content, string property)
+    {
+        if (content.ValueKind != JsonValueKind.Object || !content.TryGetProperty(property, out var history))
+            return [];
+
+        var frames = history.Deserialize<CaptureEdits[]>(JsonOptions);
+        if (frames is null || frames.Any(frame => !IsValidEdits(frame)))
+            throw new InvalidDataException("Invalid screenshot edit history.");
+        return frames;
+    }
+
+    private static bool IsValidEdits(CaptureEdits? edits) => edits?.Annotations is { } annotations &&
+        annotations.All(IsValidAnnotation) && (edits.Crop is not { } crop || crop.FitsWithin(int.MaxValue, int.MaxValue));
+
+    private static FileStream? OpenEdits(CaptureFile capture)
     {
         try
         {
-            using var stream = File.Open(capture.AnnotationPath, FileMode.Open, FileAccess.Read,
+            return File.Open(capture.AnnotationPath, FileMode.Open, FileAccess.Read,
                 FileShare.Read | FileShare.Delete);
-            var revision = Convert.ToHexString(SHA256.HashData(stream));
-            stream.Position = 0;
-            using var document = JsonDocument.Parse(stream);
-            var content = document.RootElement;
-            var edits = content.ValueKind == JsonValueKind.Array
-                ? new CaptureEdits(content.Deserialize<Annotation[]>(JsonOptions)!)
-                : content.Deserialize<CaptureEdits>(JsonOptions);
-            if (edits?.Annotations is null || edits.Annotations.Any(annotation => !IsValidAnnotation(annotation)) ||
-                edits.Crop is { } crop && (crop.X < 0 || crop.Y < 0 || crop.IsEmpty))
-                throw new InvalidDataException("Invalid screenshot edits.");
-            return new SavedCaptureEdits(edits, revision);
         }
         catch (FileNotFoundException)
         {
-            return new SavedCaptureEdits(new CaptureEdits([]), "0");
+            return null;
         }
     }
 
-    public static string SaveEdits(CaptureFile capture, CaptureEdits edits, string? expectedRevision = null)
+    private static string ReadRevision(CaptureFile capture)
+    {
+        using var stream = OpenEdits(capture);
+        return stream is null ? "0" : Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    public static string SaveEdits(CaptureFile capture, CaptureEdits edits, string? expectedRevision = null,
+        CaptureEdits[]? undo = null, CaptureEdits[]? redo = null)
     {
         using var mutex = new Mutex(false, $"SnipNation.Capture.{capture.Id.ToUpperInvariant()}");
         try
@@ -129,14 +167,21 @@ public sealed class CaptureStore(string root)
 
         try
         {
-            if (expectedRevision is not null && ReadEdits(capture).Revision != expectedRevision)
+            if (expectedRevision is not null && ReadRevision(capture) != expectedRevision)
                 throw new CaptureEditConflictException();
 
-            var bytes = edits.Crop is null
-                ? JsonSerializer.SerializeToUtf8Bytes(edits.Annotations, JsonOptions)
-                : JsonSerializer.SerializeToUtf8Bytes(edits, JsonOptions);
-            WriteFile(capture.AnnotationPath, stream => stream.Write(bytes));
-            return Convert.ToHexString(SHA256.HashData(bytes));
+            using var hash = SHA256.Create();
+            WriteFile(capture.AnnotationPath, stream =>
+            {
+                using var output = new CryptoStream(stream, hash, CryptoStreamMode.Write, leaveOpen: true);
+                if (undo is { Length: > 0 } || redo is { Length: > 0 })
+                    JsonSerializer.Serialize(output, new EditDocument(edits.Annotations, edits.Crop, undo ?? [], redo ?? []), JsonOptions);
+                else if (edits.Crop is null)
+                    JsonSerializer.Serialize(output, edits.Annotations, JsonOptions);
+                else
+                    JsonSerializer.Serialize(output, edits, JsonOptions);
+            });
+            return Convert.ToHexString(hash.Hash!);
         }
         finally
         {
