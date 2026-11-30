@@ -60,6 +60,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         if (_selecting)
             throw new McpException("Finish or cancel the active interactive capture.");
 
+        using var activity = UserSettings.OpenUpdateLock(FileShare.ReadWrite);
         var store = CurrentStore();
         var snapshot = DesktopSnapshot.Take();
         var bounds = target switch
@@ -242,16 +243,29 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
     {
         if (!_editors.TryGetValue(capture, out var editor))
         {
-            editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
-            UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
-            editor.OpenImageRequested += async () =>
+            var activity = UserSettings.OpenUpdateLock(FileShare.ReadWrite);
+            try
             {
-                if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)
-                    ShowEditor(imported);
-            };
-            _editors.Add(capture, editor);
-            editor.Closed += (_, _) => _editors.Remove(capture);
-            editor.Show();
+                editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
+                UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
+                editor.OpenImageRequested += async () =>
+                {
+                    if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)
+                        ShowEditor(imported);
+                };
+                editor.Closed += (_, _) =>
+                {
+                    _editors.Remove(capture);
+                    activity.Dispose();
+                };
+                editor.Show();
+                _editors.Add(capture, editor);
+            }
+            catch
+            {
+                activity.Dispose();
+                throw;
+            }
         }
         if (editor.WindowState == WindowState.Minimized)
             editor.WindowState = WindowState.Normal;

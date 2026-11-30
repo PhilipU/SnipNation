@@ -315,6 +315,11 @@ public partial class ScreenshotApp : Application
                 throw new InvalidOperationException("Stable attempted to apply a cached beta.");
 
             updates.SelectChannel(UpdateChannel.Beta);
+            using (UserSettings.OpenUpdateLock(FileShare.ReadWrite))
+            {
+                if (updates.ApplyPreparedUpdateOnLaunch() || betaReady.Started)
+                    throw new InvalidOperationException("An automatic update started during MCP activity.");
+            }
             if (!updates.ApplyPreparedUpdateOnLaunch() || !await updates.ScheduleRestartAsync(beta, CancellationToken.None) ||
                 betaReady.Starts != 2)
                 throw new InvalidOperationException("The prepared beta did not launch the installed updater from both entry points.");

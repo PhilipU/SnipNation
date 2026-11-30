@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using SnipNation.Windows;
 using Velopack;
 using Velopack.Locators;
 using Velopack.Sources;
@@ -48,7 +49,10 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             .MaxBy(asset => asset.Version);
         try
         {
-            return package is not null && StartUpdater(package);
+            if (package is null || !CanInstallUpdates)
+                return false;
+            using var updateLock = UserSettings.TryLockForUpdate();
+            return updateLock is not null && StartUpdater(package);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
         {
