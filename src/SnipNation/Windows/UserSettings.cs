@@ -21,6 +21,7 @@ internal static class UserSettings
     private const string PreviousPrintScreen = "PreviousPrintScreen";
     private const string ScreenshotFolderName = "ScreenshotFolder";
     private const string PreferencesName = "Preferences";
+    internal const string AutomaticUpdateFailureReported = "AutomaticUpdateFailureReported";
     internal const string EditorSize = "EditorSize";
 
     private static readonly string DataDirectory = Path.Combine(
@@ -158,6 +159,23 @@ internal static class UserSettings
 
     internal static bool SavePreferences(AppPreferences preferences) =>
         SaveValue(PreferencesName, JsonSerializer.Serialize(preferences));
+
+    internal static bool RecordFirstAutomaticUpdateFailure()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
+            if (key.GetValue(AutomaticUpdateFailureReported) is 1)
+                return false;
+
+            key.SetValue(AutomaticUpdateFailureReported, 1);
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            Trace.TraceWarning("Remember automatic update notice: {0}", error.Message);
+        }
+        return true;
+    }
 
     internal static void RememberWindowSize(Window window, string name)
     {
