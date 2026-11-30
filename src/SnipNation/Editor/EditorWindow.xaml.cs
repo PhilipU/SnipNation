@@ -107,14 +107,7 @@ public partial class EditorWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         FinishInlineText(apply: true);
-        if (_applying)
-            e.Cancel = true;
-        else if (IsDirty)
-        {
-            var answer = MessageBox.Show(this, "Save changes?", "SnipNation",
-                MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            e.Cancel = answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !Save());
-        }
+        e.Cancel = _applying || !Save();
         base.OnClosing(e);
     }
 

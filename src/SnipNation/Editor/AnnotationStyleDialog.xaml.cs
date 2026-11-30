@@ -55,7 +55,7 @@ public partial class AnnotationStyleDialog : Window
             ImageBorderBox.Visibility = ImageShadowBox.Visibility = Visibility.Visible;
             ImageBorderBox.IsChecked = image.Border;
             ImageShadowBox.IsChecked = image.Shadow;
-            PreviewFrame.Background = Brand.BrushFor("InkBrush");
+            PreviewFrame.Background = new SolidColorBrush(Brand.ColorFor("Foreground"));
             PreviewFrame.Padding = new Thickness(10);
             PreviewImage.Height = 104;
             PatternRow.Visibility = Visibility.Collapsed;
@@ -64,7 +64,7 @@ public partial class AnnotationStyleDialog : Window
         {
             Title = "Control settings";
             ColorLabel.Content = "Text color";
-            PreviewFrame.Background = Brand.BrushFor("InkBrush");
+            PreviewFrame.Background = new SolidColorBrush(Brand.ColorFor("Foreground"));
             PreviewImage.Height = 104;
             ControlShapeRow.Visibility = Visibility.Visible;
             ControlTextBox.Text = annotation.Text;

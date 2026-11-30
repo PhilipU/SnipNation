@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Editor;
 using SnipNation.Imaging;
@@ -241,6 +242,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
 
     private void ShowEditor(CaptureFile capture)
     {
+        Brand.ApplyTheme(UserSettings.LoadPreferences().Theme);
         if (!_editors.TryGetValue(capture, out var editor))
         {
             var activity = UserSettings.OpenUpdateLock(FileShare.ReadWrite);
@@ -278,6 +280,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         var foreground = NativeMethods.GetForegroundWindow();
         try
         {
+            Brand.ApplyTheme(UserSettings.LoadPreferences().Theme);
             using var session = new CaptureSession(snapshot, dispatcher);
             return await session.Show().WaitAsync(cancellationToken);
         }

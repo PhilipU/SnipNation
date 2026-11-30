@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -237,7 +238,7 @@ public partial class ScreenshotApp
         }
     }
 
-    private static async Task ClickCanvas(EditorSurface surface, Point point, bool right = false)
+    private static async Task ClickCanvas(FrameworkElement surface, Point point, bool right = false)
     {
         await MoveMouse(surface, point);
         mouse_event(right ? 0x0008u : 0x0002u, 0, 0, 0, 0);
@@ -245,11 +246,46 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task MoveMouse(EditorSurface surface, Point point)
+    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end)
+    {
+        await MoveMouse(target, start);
+        try
+        {
+            await SendButton(UIElement.MouseDownEvent, 0x0002);
+            if (end != start)
+                await MoveMouse(target, end);
+        }
+        finally
+        {
+            await SendButton(UIElement.MouseUpEvent, 0x0004);
+        }
+
+        async Task SendButton(RoutedEvent input, uint flags)
+        {
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            MouseButtonEventHandler handler = (_, _) => received.TrySetResult();
+            target.AddHandler(input, handler, handledEventsToo: true);
+            try
+            {
+                mouse_event(flags, 0, 0, 0, 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"{input.Name} did not reach the {target.GetType().Name}.", error);
+            }
+            finally
+            {
+                target.RemoveHandler(input, handler);
+            }
+        }
+    }
+
+    private static async Task MoveMouse(FrameworkElement surface, Point point)
     {
         var screen = surface.PointToScreen(point);
         if (!SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y)))
-            throw new InvalidOperationException("Could not position the mouse in the editor.");
+            throw new InvalidOperationException("Could not position the mouse for the input test.");
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
@@ -388,7 +424,7 @@ public partial class ScreenshotApp
         owner.Close();
     }
 
-    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent)
+    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent, string running, string available)
     {
         var list = (ListBox)gallery.FindName("PreviewList");
         var settingsOpened = false;
@@ -418,13 +454,94 @@ public partial class ScreenshotApp
         gallery.SetHistory(42, recent);
         if (total.Text != "42 screenshots")
             throw new InvalidOperationException("The gallery count did not show the complete history.");
-        gallery.SetUpdateState(UpdateState.Available);
+        var status = (TextBlock)gallery.FindName("UpdateStatus");
+        if (status.Text != $"{running}\nUp to date")
+            throw new InvalidOperationException("The gallery did not show the running version.");
+
+        gallery.SetUpdateState(UpdateState.Downloading, available);
         var update = (Button)gallery.FindName("CheckUpdatesButton");
+        if (update.IsEnabled || status.Text != $"{running} → {available}\nDownloading update…")
+            throw new InvalidOperationException("The gallery did not show both versions while downloading an update.");
+
+        gallery.SetUpdateState(UpdateState.Available, available);
         Click(gallery, "CheckUpdatesButton");
         if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
-            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")))
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready")
             throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
+        gallery.SetUpdateState(UpdateState.UpToDate);
+        if (status.Text != $"{running}\nUp to date")
+            throw new InvalidOperationException("The gallery kept showing an unavailable update.");
         list.SelectedIndex = -1;
+    }
+
+    private static async Task VerifyGalleryDismissal()
+    {
+        var workArea = SystemParameters.WorkArea;
+        var button = new Button { Content = "Outside the gallery" };
+        var gallery = new GalleryWindow();
+        gallery.SetUpdateState(UpdateState.UpToDate);
+        var target = new Window
+        {
+            Content = button, Width = 240, Height = 100, Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = workArea.Left + 12, Top = workArea.Top + 12
+        };
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
+        ShowForScreenshot(target, activate: true);
+        try
+        {
+            foreach (var activate in new[] { true, false })
+            {
+                target.Activate();
+                gallery.Present(activate, new WindowInteropHelper(target).Handle);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (gallery.IsActive != activate)
+                    throw new InvalidOperationException("Could not set gallery activation for the outside click test.");
+
+                if (activate)
+                {
+                    var footer = (Button)gallery.FindName("CheckUpdatesButton");
+                    var point = new Point(footer.ActualWidth / 2, footer.ActualHeight / 2);
+                    await DragLeftMouse(footer, point, point);
+                    if (!gallery.IsVisible)
+                        throw new InvalidOperationException("An inside click hid the gallery.");
+                }
+
+                var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                RoutedEventHandler onClick = (_, _) => clicked.TrySetResult();
+                DependencyPropertyChangedEventHandler onVisibilityChanged = (_, _) =>
+                {
+                    if (!gallery.IsVisible)
+                        dismissed.TrySetResult();
+                };
+                button.Click += onClick;
+                gallery.IsVisibleChanged += onVisibilityChanged;
+                try
+                {
+                    var point = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
+                    await DragLeftMouse(button, point, point);
+                    await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch (TimeoutException error)
+                {
+                    throw new InvalidOperationException($"The outside click did not dismiss the gallery and reach the target " +
+                        $"(initially active: {activate}, dismissed: {dismissed.Task.IsCompleted}, clicked: {clicked.Task.IsCompleted}).", error);
+                }
+                finally
+                {
+                    button.Click -= onClick;
+                    gallery.IsVisibleChanged -= onVisibilityChanged;
+                }
+            }
+        }
+        finally
+        {
+            gallery.CloseForExit();
+            target.Close();
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified that outside clicks dismiss the active and passive gallery and still reach their target.");
     }
 
     private static async Task VerifyMonitorClicks()

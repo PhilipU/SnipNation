@@ -3,10 +3,12 @@ using System.Security;
 using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
+using SnipNation.Branding;
 
 namespace SnipNation.Windows;
 
-internal sealed record AppPreferences(string? ScreenshotFolder, UpdateChannel? UpdateChannel, bool AutomaticUpdates = true);
+internal sealed record AppPreferences(string? ScreenshotFolder, UpdateChannel? UpdateChannel, bool AutomaticUpdates = true,
+    AppTheme Theme = AppTheme.Dark);
 
 internal static class UserSettings
 {
@@ -142,7 +144,8 @@ internal static class UserSettings
                 return preferences with
                 {
                     ScreenshotFolder = FullPathOrNull(preferences.ScreenshotFolder) ?? previousFolder,
-                    UpdateChannel = preferences.UpdateChannel is { } channel && Enum.IsDefined(channel) ? channel : null
+                    UpdateChannel = preferences.UpdateChannel is { } channel && Enum.IsDefined(channel) ? channel : null,
+                    Theme = Enum.IsDefined(preferences.Theme) ? preferences.Theme : AppTheme.Dark
                 };
             }
         }

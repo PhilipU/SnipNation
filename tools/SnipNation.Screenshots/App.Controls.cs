@@ -49,20 +49,24 @@ public partial class ScreenshotApp
         try
         {
             tool.IsChecked = true;
-            await Place(new Point(70, 110), new Point(70, 110));
+            await DragLeftMouse(surface, new Point(70, 110), new Point(70, 110));
             tool.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             var picker = (UniformGrid)editor.FindName("PresetButtons");
             ((Button)picker.Children[(int)ControlShape.DropDown]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            await Place(new Point(70, 161), new Point(250, 255));
+            await DragLeftMouse(surface, new Point(70, 161), new Point(250, 255));
             Click(editor, "SaveButton");
             var marks = CaptureStore.LoadEdits(capture).Annotations;
             if (marks is not [{ Control.Shape: ControlShape.Button, Text: "OK" }, { Control.Shape: ControlShape.DropDown }] ||
                 Math.Abs(marks[0].Points[1].X - marks[0].Points[0].X - 100) > 0.01 ||
                 Math.Abs(marks[1].Points[1].X - marks[1].Points[0].X - 180) > 3)
-                throw new InvalidOperationException("Clicking or dragging did not place a control with the correct size.");
+            {
+                var sizes = marks.Select(mark => $"{mark.Control?.Shape} ({mark.Points[1].X - mark.Points[0].X:F2} px)");
+                throw new InvalidOperationException("Clicking or dragging did not place controls of the expected sizes. " +
+                    $"Placed {marks.Length} controls: {string.Join(", ", sizes)}.");
+            }
 
             ((RadioButton)editor.FindName("SelectTool")).IsChecked = true;
-            await Place(new Point(156, 176), new Point(156, 176));
+            await DragLeftMouse(surface, new Point(156, 176), new Point(156, 176));
             var edit = editor.Dispatcher.InvokeAsync(() =>
             {
                 var dialog = Current.Windows.OfType<AnnotationStyleDialog>().Single();
@@ -95,31 +99,6 @@ public partial class ScreenshotApp
         {
             if (hadCursor)
                 SetCursorPos(cursor.X, cursor.Y);
-        }
-
-        async Task Place(Point start, Point end)
-        {
-            MoveTo(start);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            mouse_event(0x0002, 0, 0, 0, 0);
-            try
-            {
-                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                MoveTo(end);
-                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            }
-            finally
-            {
-                mouse_event(0x0004, 0, 0, 0, 0);
-                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            }
-        }
-
-        void MoveTo(Point point)
-        {
-            var screen = surface.PointToScreen(point);
-            if (!SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y)))
-                throw new InvalidOperationException("Could not move the cursor to place or select a control.");
         }
     }
 }

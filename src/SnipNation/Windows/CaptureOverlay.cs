@@ -46,8 +46,8 @@ internal sealed class CaptureOverlay : Window
     private sealed class OverlayDrawing : FrameworkElement
     {
         private static readonly Brush Shade = new SolidColorBrush(Brand.ColorFor("Background")) { Opacity = 0.32 };
-        private static readonly Pen Outline = new(Brand.BrushFor("AccentBrush"), 2);
-        private static readonly Pen OutlineBacking = new(Brand.BrushFor("PaneBrush"), 4);
+        private readonly Pen _outline = new(Brand.BrushFor("AccentBrush"), 2);
+        private readonly Pen _outlineBacking = new(Brand.BrushFor("PaneBrush"), 4);
         private readonly MonitorFrame _frame;
         private PixelRect? _selection;
 
@@ -83,8 +83,8 @@ internal sealed class CaptureOverlay : Window
             var shade = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(viewport),
                 new RectangleGeometry(highlight));
             context.DrawGeometry(Shade, null, shade);
-            context.DrawRectangle(null, OutlineBacking, highlight);
-            context.DrawRectangle(null, Outline, highlight);
+            context.DrawRectangle(null, _outlineBacking, highlight);
+            context.DrawRectangle(null, _outline, highlight);
         }
     }
 }

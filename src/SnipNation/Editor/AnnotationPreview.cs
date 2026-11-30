@@ -35,7 +35,7 @@ internal static class AnnotationPreview
         var outlinedText = kind == AnnotationKind.Text && style.Outline;
         var useDarkPaper = kind != AnnotationKind.Highlight &&
             (AnnotationGraphics.IsLight(AnnotationGraphics.ToColor(style.Argb)) != outlinedText);
-        var paper = useDarkPaper ? Brand.BrushFor("PaneBrush") : new SolidColorBrush(Brand.ColorFor("LightBackground"));
+        var paper = new SolidColorBrush(Brand.ColorFor(useDarkPaper ? "Background" : "LightBackground"));
         var sample = new DrawingGroup();
         using (var context = sample.Open())
         {
@@ -66,10 +66,10 @@ internal static class AnnotationPreview
         var visual = new DrawingVisual();
         using (var drawing = visual.RenderOpen())
         {
-            drawing.DrawRectangle(Brand.BrushFor("InkBrush"), null, new Rect(0, 0, 88, 48));
+            drawing.DrawRectangle(new SolidColorBrush(Brand.ColorFor("Foreground")), null, new Rect(0, 0, 88, 48));
             var text = new FormattedText("Sample\nimage", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 new Typeface(Brand.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 17,
-                Brand.BrushFor("PaneBrush"), 1);
+                new SolidColorBrush(Brand.ColorFor("Background")), 1);
             drawing.DrawText(text, new Point(10, 3));
         }
         var bitmap = new RenderTargetBitmap(88, 48, 96, 96, PixelFormats.Pbgra32);

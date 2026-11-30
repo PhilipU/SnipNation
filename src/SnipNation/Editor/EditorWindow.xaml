@@ -4,7 +4,7 @@
         xmlns:editor="clr-namespace:SnipNation.Editor"
         Title="SnipNation" Width="960" Height="660" MinWidth="520" MinHeight="360"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource BrandFont}" FontSize="13"
-        Background="{StaticResource PaneBrush}" Foreground="{StaticResource InkBrush}"
+        Background="{DynamicResource PaneBrush}" Foreground="{DynamicResource InkBrush}"
         Icon="/SnipNation;component/Assets/SnipNation.ico" UseLayoutRounding="True" PreviewKeyDown="EditorKeyDown"
         PreviewKeyUp="RefreshGestureForModifier">
     <Window.Resources>
@@ -15,8 +15,8 @@
         <Style TargetType="ToggleButton" BasedOn="{StaticResource EditorModeButton}" />
     </Window.Resources>
     <Grid PreviewMouseDown="EditorMouseDown" SizeChanged="PresetAreaChanged">
-        <DockPanel Background="{StaticResource PaneBrush}">
-            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1"
+        <DockPanel Background="{DynamicResource PaneBrush}">
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
                     Padding="8,4">
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="OpenImageButton" Content="{editor:SvgIcon open-image}" ToolTip="Open image"
@@ -32,7 +32,7 @@
                 </StackPanel>
             </Border>
 
-            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0"
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
                     Padding="8,4">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -45,23 +45,23 @@
                         <Button x:Name="RedoButton" Content="{editor:SvgIcon redo}" ToolTip="Redo (Ctrl+Y)" Click="RedoClicked" />
                         <Button x:Name="SaveButton" Content="{editor:SvgIcon save}" ToolTip="Save edits (Ctrl+S)" Click="SaveClicked" />
                         <Button x:Name="ApplyEditsButton" Content="{editor:SvgIcon save-apply}" Click="ApplyEditsClicked"
-                                ToolTip="Apply (save, copy, and close)" Background="{StaticResource AccentBrush}"
-                                Foreground="{StaticResource PaneBrush}" BorderBrush="{StaticResource AccentBrush}" />
+                                ToolTip="Apply (save, copy, and close)" Background="{DynamicResource AccentBrush}"
+                                Foreground="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource AccentBrush}" />
                         <Button Content="{editor:SvgIcon copy}" ToolTip="Copy screenshot (Ctrl+Shift+C)" Click="CopyClicked" />
                     </StackPanel>
                     <TextBlock x:Name="StatusText" Grid.Column="1" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed"
-                               Foreground="{StaticResource MutedInkBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                               Foreground="{DynamicResource MutedInkBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button Content="{editor:SvgIcon zoom-out}" ToolTip="Zoom out (Ctrl+Minus)" Click="ZoomOutClicked" />
                         <TextBlock x:Name="ZoomText" Text="100%" MinWidth="48" TextAlignment="Center" VerticalAlignment="Center"
-                                   Foreground="{StaticResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
+                                   Foreground="{DynamicResource InkBrush}" AutomationProperties.LiveSetting="Polite" />
                         <Button Content="{editor:SvgIcon fit}" ToolTip="Fit image to window" Click="FitClicked" />
                         <Button Content="{editor:SvgIcon zoom-in}" ToolTip="Zoom in (Ctrl+Plus)" Click="ZoomInClicked" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Border DockPanel.Dock="Left" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0">
+            <Border DockPanel.Dock="Left" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
                 <ScrollViewer x:Name="ToolRail" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               ScrollChanged="PresetAreaChanged"
                               Padding="6,6" AutomationProperties.Name="Annotation tools">
@@ -91,14 +91,14 @@
             </Border>
 
             <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          Background="{StaticResource PaneBrush}" ScrollChanged="ViewportChanged">
+                          Background="{DynamicResource PaneBrush}" ScrollChanged="ViewportChanged">
                 <Border Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
                         MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
                     <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Decorator x:Name="CanvasHost" />
                         <Canvas>
                             <TextBox x:Name="InlineText" Visibility="Collapsed" MinWidth="96" Padding="0" BorderThickness="0"
-                                     Background="Transparent" Foreground="Transparent" CaretBrush="{StaticResource AccentBrush}"
+                                     Background="Transparent" Foreground="Transparent" CaretBrush="{DynamicResource AccentBrush}"
                                      SelectionTextBrush="Transparent"
                                      AcceptsReturn="True" SelectionOpacity="0.3" TextWrapping="NoWrap"
                                      AutomationProperties.Name="Annotation text"
@@ -119,8 +119,8 @@
         </DockPanel>
         <Canvas x:Name="PresetLayer">
             <Border x:Name="PresetPanel" Visibility="Collapsed" Padding="5"
-                    CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource DividerBrush}"
-                    Background="{StaticResource PaneBrush}" KeyboardNavigation.TabNavigation="Cycle"
+                    CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}"
+                    Background="{DynamicResource PaneBrush}" KeyboardNavigation.TabNavigation="Cycle"
                     AutomationProperties.Name="Tool presets">
                 <Border.Effect>
                     <DropShadowEffect Color="{StaticResource BrandBackground}" BlurRadius="18" ShadowDepth="5" Opacity="0.75" />

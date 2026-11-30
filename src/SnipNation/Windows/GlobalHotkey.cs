@@ -17,7 +17,7 @@ internal sealed class GlobalHotkey : IDisposable
     {
         ParentWindow = new nint(-3) // HWND_MESSAGE
     });
-    private readonly KeyboardCallback _printScreen;
+    private readonly HookCallback _printScreen;
     private Dispatcher? _keyboardDispatcher;
     private nint _hook;
     private bool _printHeld;

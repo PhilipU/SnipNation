@@ -66,11 +66,9 @@ internal static class McpHost
             Name = "create_guide",
             Description = "Plan a step-by-step guide with annotated SnipNation screenshots."
         }));
-        var version = typeof(McpHost).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion.Split('+')[0] ?? "0.0.0";
         var options = new McpServerOptions
         {
-            ServerInfo = new Implementation { Name = "SnipNation", Version = version },
+            ServerInfo = new Implementation { Name = "SnipNation", Version = UpdateService.BuildVersion },
             ServerInstructions = "Capture and annotate screenshots in the current Windows session. " +
                 "Use list_capture_targets to identify a window or display. " +
                 "Use get_screenshot to inspect a screenshot and its revision before editing. " +
