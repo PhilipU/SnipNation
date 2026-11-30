@@ -150,7 +150,7 @@ public partial class ScreenshotApp : Application
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             VerifyEditorSaveOnClose(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
-            await VerifyGalleryDismissal();
+            await VerifyGalleryDismissal(drawing);
         }
         SaveLightEditor(guides, presets, output);
     }
