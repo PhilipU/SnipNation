@@ -132,7 +132,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
     {
         CheckPreviewSize(maxDimension);
         var capture = Find(id);
-        return DescribeImage(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture),
+        return DescribeImage(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture, includeHistory: false),
             includePreview, maxDimension, original);
     }, cancellationToken);
 
@@ -153,7 +153,9 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         var original = Images.Read(capture.OriginalPath);
         var edits = ScreenshotEdits.Apply(document.Edits, operations, original.PixelWidth, original.PixelHeight, _presets);
         cancellationToken.ThrowIfCancellationRequested();
-        var nextRevision = save ? CaptureStore.SaveEdits(capture, edits, revision) : revision;
+        var nextRevision = save
+            ? CaptureStore.SaveEdits(capture, edits, revision, undo: [document.Edits, .. document.Undo])
+            : revision;
         return DescribeImage(capture, original, new SavedCaptureEdits(edits, nextRevision), includePreview, maxDimension,
             saved: save);
     }, cancellationToken);

@@ -107,14 +107,80 @@ public partial class ScreenshotApp
         if (zoom.Text != original)
             throw new InvalidOperationException("Ctrl+Minus on the main keyboard did not zoom out.");
         await MoveMouse(surface, new Point(surface.Width / 2, surface.Height / 2));
-        mouse_event(0x0800, 0, 0, 120, 0);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await TurnWheel(120);
         if (zoom.Text == original)
             throw new InvalidOperationException("The mouse wheel did not zoom over the editor image.");
-        mouse_event(0x0800, 0, 0, unchecked((uint)-120), 0);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await TurnWheel(-120);
         if (zoom.Text != original)
             throw new InvalidOperationException("The mouse wheel did not restore the previous zoom.");
+
+        await TurnWheel(480);
+        var viewport = (ScrollViewer)editor.FindName("Viewport");
+        viewport.ScrollToHorizontalOffset(viewport.ScrollableWidth / 2);
+        viewport.ScrollToVerticalOffset(viewport.ScrollableHeight / 2);
+        viewport.UpdateLayout();
+        if (viewport.HorizontalOffset <= 0 || viewport.VerticalOffset <= 0)
+            throw new InvalidOperationException("Could not scroll the editor image to test anchored zoom.");
+        await MoveMouse(viewport, new Point(viewport.ViewportWidth * 0.65, viewport.ViewportHeight * 0.38));
+        if (!NativeMethods.GetCursorPos(out var cursor))
+            throw new InvalidOperationException("Could not read the pointer position for the zoom test.");
+        var anchor = new Point(cursor.X, cursor.Y);
+        var point = surface.PointFromScreen(anchor);
+        var offset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
+        await TurnWheel(120);
+        VerifyAnchor();
+        await TurnWheel(-120);
+        VerifyAnchor();
+        await TurnWheel(-480);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("The mouse wheel did not return to the initial zoom.");
+        Console.WriteLine("Verified that mouse wheel zoom keeps the image point beneath the pointer in place.");
+
+        void VerifyAnchor()
+        {
+            var actual = surface.PointToScreen(point);
+            if ((actual - anchor).Length > 2)
+                throw new InvalidOperationException(
+                    $"Mouse wheel zoom moved the image point from {anchor} to {actual} at {zoom.Text}. " +
+                    $"Scroll offsets changed from {offset} to {viewport.HorizontalOffset},{viewport.VerticalOffset}.");
+        }
+
+        async Task TurnWheel(int delta)
+        {
+            if (!NativeMethods.GetCursorPos(out var location))
+                throw new InvalidOperationException("Could not read the pointer before sending wheel input.");
+            var screen = new Point(location.X, location.Y);
+            var deadline = Environment.TickCount64 + 3000;
+            while (!surface.IsMouseOver || (surface.PointToScreen(Mouse.GetPosition(surface)) - screen).Length > 1)
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException("The editor did not receive the mouse move before wheel input.");
+                await Task.Delay(15);
+            }
+
+            var layout = (FrameworkElement)editor.FindName("ImageLayout");
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            MouseWheelEventHandler onWheel = (_, args) =>
+            {
+                if (args.Delta == delta && args.Handled)
+                    received.TrySetResult();
+            };
+            layout.AddHandler(Mouse.PreviewMouseWheelEvent, onWheel, handledEventsToo: true);
+            try
+            {
+                mouse_event(0x0800, 0, 0, unchecked((uint)delta), 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"The editor did not handle wheel input with delta {delta}.", error);
+            }
+            finally
+            {
+                layout.RemoveHandler(Mouse.PreviewMouseWheelEvent, onWheel);
+            }
+        }
 
         static async Task PressZoom(byte key, bool shift = false)
         {
