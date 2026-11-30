@@ -246,6 +246,20 @@ public partial class GalleryWindow : Window
         Math.Abs(workStart - start) <= distance ? workStart - start :
         Math.Abs(workEnd - end) <= distance ? workEnd - end : 0;
 
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        if (IsVisible)
+        {
+            _dismiss ??= Dispatcher.InvokeAsync(() =>
+            {
+                _dismiss = null;
+                if (!IsActive)
+                    Hide();
+            }, DispatcherPriority.Background);
+        }
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         if (!_closing)

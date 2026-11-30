@@ -474,12 +474,13 @@ public partial class ScreenshotApp
         list.SelectedIndex = -1;
     }
 
-    private static async Task VerifyGalleryDismissal()
+    private static async Task VerifyGalleryDismissal(CaptureFile capture)
     {
         var workArea = SystemParameters.WorkArea;
         var button = new Button { Content = "Outside the gallery" };
         var gallery = new GalleryWindow();
         gallery.SetUpdateState(UpdateState.UpToDate);
+        gallery.AddOrUpdate(capture, null);
         var target = new Window
         {
             Content = button, Width = 240, Height = 100, Topmost = true,
@@ -490,6 +491,34 @@ public partial class ScreenshotApp
         var targetHandle = new WindowInteropHelper(target).Handle;
         try
         {
+            gallery.Present(activate: true, targetHandle);
+            var list = (ListBox)gallery.FindName("PreviewList");
+            list.SelectedIndex = 0;
+            var menu = list.ContextMenu;
+            menu.PlacementTarget = list;
+            menu.Placement = PlacementMode.Center;
+            menu.IsOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (!gallery.IsActive || !menu.IsOpen)
+                throw new InvalidOperationException("Opening the gallery context menu dismissed the active gallery.");
+
+            var copied = false;
+            gallery.CopyRequested += selected => copied = selected == capture;
+            var copy = (MenuItem)menu.Items[1];
+            var copyPoint = new Point(copy.ActualWidth / 2, copy.ActualHeight / 2);
+            await DragLeftMouse(copy, copyPoint, copyPoint);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (!copied || !gallery.IsVisible)
+                throw new InvalidOperationException("Clicking Copy in the context menu did not work in the open gallery.");
+
+            menu.IsOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (!gallery.IsActive || !menu.IsOpen || !target.Activate())
+                throw new InvalidOperationException("Could not switch focus away from the gallery with its context menu open.");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (gallery.IsVisible || menu.IsOpen)
+                throw new InvalidOperationException("Switching windows did not dismiss the gallery and its context menu.");
+
             foreach (var (activate, overlap) in new[] { (true, false), (false, false), (false, true) })
             {
                 target.Activate();
@@ -551,7 +580,7 @@ public partial class ScreenshotApp
             if (hadCursor)
                 SetCursorPos(cursor.X, cursor.Y);
         }
-        Console.WriteLine("Verified that outside clicks dismiss the active and passive gallery and still reach their target.");
+        Console.WriteLine("Verified gallery dismissal on focus loss and outside clicks, and that the context menu remains usable.");
     }
 
     private static async Task VerifyMonitorClicks()
