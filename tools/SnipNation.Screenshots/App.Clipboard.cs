@@ -41,7 +41,10 @@ public partial class ScreenshotApp
         var canvas = new Rect(0, 0, excerpt.PixelWidth, excerpt.PixelHeight);
         foreach (var (original, copy) in annotations.Zip(pasted))
         {
-            if ((copy with { Points = original.Points, Image = original.Image }) != original ||
+            var transform = copy.Transform;
+            if (transform is { } placed && original.Transform is { } before)
+                transform = placed with { X = before.X, Y = before.Y };
+            if ((copy with { Points = original.Points, Image = original.Image, Transform = transform }) != original ||
                 copy.Points.Length != original.Points.Length ||
                 original.Image is { } image && (copy.Image is not { } pastedImage ||
                     (pastedImage with { Png = image.Png }) != image || !pastedImage.Png.SequenceEqual(image.Png)))
