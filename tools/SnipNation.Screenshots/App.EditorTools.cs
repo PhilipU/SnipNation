@@ -546,19 +546,25 @@ public partial class ScreenshotApp
 
                 var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var dismissedWhilePressed = false;
                 RoutedEventHandler onClick = (_, _) => clicked.TrySetResult();
                 DependencyPropertyChangedEventHandler onVisibilityChanged = (_, _) =>
                 {
                     if (!gallery.IsVisible)
+                    {
+                        dismissedWhilePressed = Mouse.LeftButton == MouseButtonState.Pressed;
                         dismissed.TrySetResult();
+                    }
                 };
                 button.Click += onClick;
                 gallery.IsVisibleChanged += onVisibilityChanged;
                 try
                 {
                     var point = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
-                    await DragLeftMouse(button, point, point);
+                    await DragLeftMouse(button, point, point + new Vector(1, 0));
                     await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
+                    if (dismissedWhilePressed)
+                        throw new InvalidOperationException("The gallery hid before the outside click was released.");
                 }
                 catch (TimeoutException error)
                 {
