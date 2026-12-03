@@ -54,6 +54,7 @@ public partial class App : Application
         UserSettings.RememberWindowSize(_gallery, "GallerySize");
         _gallery.CaptureRequested += StartCapture;
         _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
+        _gallery.OpenFolderRequested += OpenCaptureFolder;
         _gallery.SettingsRequested += ShowSettings;
         _gallery.UpdateCheckRequested += CheckForUpdates;
         _gallery.UpdateRestartRequested += () => _ = ExitAsync(restartForUpdate: true);
@@ -325,6 +326,20 @@ public partial class App : Application
 
     private static string ShortcutLabel(CaptureShortcut shortcut) =>
         shortcut == CaptureShortcut.Print ? "Print Screen" : "Ctrl+Shift+Print Screen";
+
+    private void OpenCaptureFolder()
+    {
+        try
+        {
+            var folder = Directory.CreateDirectory(UserSettings.CaptureFolder);
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            using var process = Process.Start(new ProcessStartInfo(explorer) { ArgumentList = { folder.FullName } });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            _gallery.ShowStatus("Could not open the screenshot folder.");
+        }
+    }
 
     private void OpenKeyboardSettings()
     {

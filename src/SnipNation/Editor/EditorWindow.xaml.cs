@@ -65,7 +65,6 @@ public partial class EditorWindow : Window
         _surface.MouseLeftButtonDown += BeginGesture;
         _surface.MouseMove += MovePointer;
         _surface.MouseLeftButtonUp += EndGesture;
-        ImageLayout.PreviewMouseWheel += ZoomWithWheel;
         var settings = AnnotationMenuItem("Settings", "settings");
         settings.Click += EditAnnotationStyle;
         var copy = AnnotationMenuItem("Copy", "copy");
@@ -687,10 +686,10 @@ public partial class EditorWindow : Window
 
     private void ZoomWithWheel(object sender, MouseWheelEventArgs e)
     {
-        var point = e.GetPosition(_surface);
-        if (_anchor is not null || !new Rect(_surface.RenderSize).Contains(point))
+        if (_anchor is not null)
             return;
 
+        var point = e.GetPosition(_surface);
         var before = _surface.TranslatePoint(point, Viewport);
         var scale = _scale.ScaleX;
         ZoomBy(Math.Pow(ZoomStep, e.Delta / 120.0));

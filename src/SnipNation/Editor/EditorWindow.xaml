@@ -96,7 +96,8 @@
 
             <ScrollViewer x:Name="Viewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           Background="{DynamicResource PaneBrush}" ScrollChanged="ViewportChanged">
-                <Border Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
+                <Border x:Name="ZoomCanvas" Background="Transparent" PreviewMouseWheel="ZoomWithWheel"
+                        Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
                         MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
                     <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Decorator x:Name="CanvasHost" />

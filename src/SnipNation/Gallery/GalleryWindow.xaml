@@ -34,6 +34,7 @@
     </Window.Resources>
     <Window.ContextMenu>
         <ContextMenu>
+            <MenuItem Header="Open folder in File Explorer" Click="OpenFolderClicked" />
             <MenuItem Header="Settings" Click="SettingsClicked" />
         </ContextMenu>
     </Window.ContextMenu>
