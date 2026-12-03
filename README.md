@@ -61,13 +61,13 @@ Open **Settings** in the gallery footer or by right-clicking an empty area of th
 
 ![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-text.png)
 
+![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-inline-text.png)
+
 **Speech bubbles and erasing**
 
 ![Editor with a speech bubble pointing to a line in a sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-speech-bubble.png)
 
 ![Editor with the Eraser selected and part of a line painted over in the sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-eraser.png)
-
-![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-inline-text.png)
 
 **Windows controls**
 
