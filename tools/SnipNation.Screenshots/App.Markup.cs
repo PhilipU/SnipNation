@@ -120,7 +120,7 @@ public partial class ScreenshotApp
 
         var layout = (FrameworkElement)editor.FindName("ImageLayout");
         var fontSize = text.FontSize;
-        await DragLeftMouse(layout, bounds.BottomRight, new Point(375, 418));
+        await DragLeftMouse(layout, bounds.BottomRight, new Point(375, 418), preview: true);
         if (!text.IsKeyboardFocused || text.Text != typed || text.FontSize != fontSize || text.Width < 280 || text.MinHeight < 100)
             throw new InvalidOperationException("The inline text box did not resize with its text, font, and focus intact.");
 
