@@ -21,6 +21,7 @@ internal enum UpdateState
     Downloading,
     UpToDate,
     Available,
+    Blocked,
     Failed
 }
 
@@ -33,12 +34,16 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     private const string BetaFeed = "beta";
     private readonly SemaphoreSlim _checkRequested = new(0, 1);
     private readonly SemaphoreSlim _packageLock = new(1, 1);
+    private readonly object _probeLock = new();
     private volatile UpdateChannel _channel = ResolveChannel(locator, preferred);
+    private volatile bool _updaterBlocked;
+    private bool _updaterVerified;
     private bool _restarting;
     private bool _reportedAutomaticUpdateFailure;
 
     internal bool IsInstalled => locator.CurrentlyInstalledVersion is not null;
-    internal bool CanInstallUpdates => IsInstalled && HasInstalledUpdater();
+    internal bool IsUpdaterBlocked => _updaterBlocked;
+    internal bool CanInstallUpdates => !IsUpdaterBlocked && IsInstalled && HasInstalledUpdater();
     internal string RunningVersion => locator.CurrentlyInstalledVersion?.ToString() ?? BuildVersion;
     internal UpdateChannel Channel => _channel;
     internal bool AutomaticUpdates { get; set; } = automaticUpdates;
@@ -106,6 +111,8 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             while (!cancellationToken.IsCancellationRequested)
             {
                 await CheckAsync(Channel, report, cancellationToken);
+                if (IsUpdaterBlocked)
+                    return;
                 await _checkRequested.WaitAsync(TimeSpan.FromMinutes(5), cancellationToken);
             }
         }
@@ -120,6 +127,11 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         VelopackAsset? target = null;
         try
         {
+            if (!VerifyUpdater())
+            {
+                report(channel, IsUpdaterBlocked ? UpdateState.Blocked : UpdateState.Unavailable, null);
+                return;
+            }
             report(channel, UpdateState.Checking, null);
             var manager = CreateManager(channel);
             var update = await manager.CheckForUpdatesAsync();
@@ -171,7 +183,7 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         var channel = Channel;
         if (!CanInstallUpdates || !IsForChannel(locator, package, channel) || locator.PackagesDir is not { } directory ||
             string.IsNullOrEmpty(package.FileName) || Path.GetFileName(package.FileName) != package.FileName ||
-            !File.Exists(Path.Combine(directory, package.FileName)))
+            !File.Exists(Path.Combine(directory, package.FileName)) || !VerifyUpdater())
             return false;
 
         if (channel == UpdateChannel.Stable)
@@ -181,9 +193,49 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
                 File.Delete(Path.Combine(directory, cached.FileName));
         }
 
-        CreateManager(channel).WaitExitThenApplyUpdates(package, silent: true);
-        return true;
+        try
+        {
+            CreateManager(channel).WaitExitThenApplyUpdates(package, silent: true);
+            return true;
+        }
+        catch (Win32Exception error) when (IsExecutionDenied(error))
+        {
+            MarkUpdaterBlocked(error);
+            return false;
+        }
     }
+
+    private bool VerifyUpdater()
+    {
+        lock (_probeLock)
+        {
+            if (!CanInstallUpdates || locator.UpdateExePath is not { } updater ||
+                Path.GetDirectoryName(updater) is not { } directory)
+                return false;
+            if (_updaterVerified)
+                return true;
+
+            try
+            {
+                locator.Process.StartProcess(updater, ["--version"], directory, showWindow: false);
+                return _updaterVerified = true;
+            }
+            catch (Win32Exception error) when (IsExecutionDenied(error))
+            {
+                MarkUpdaterBlocked(error);
+                return false;
+            }
+        }
+    }
+
+    private void MarkUpdaterBlocked(Win32Exception error)
+    {
+        _updaterBlocked = true;
+        Trace.TraceWarning("Windows blocked the installed updater: {0}", error.Message);
+    }
+
+    private static bool IsExecutionDenied(Win32Exception error) =>
+        error.NativeErrorCode is 5 or 577 or 1260; // Access denied, invalid image hash, or execution policy.
 
     private bool HasInstalledUpdater()
     {

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -91,7 +92,12 @@ public partial class ScreenshotApp
             throw new InvalidOperationException("The editor did not route Open image.");
 
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        var focusPoint = new Point(24, 24);
+        await DragLeftMouse(surface, focusPoint, focusPoint);
         surface.Focus();
+        if (!editor.IsKeyboardFocusWithin)
+            throw new InvalidOperationException($"The editor did not receive keyboard focus after a click. " +
+                $"Editor active: {editor.IsActive}. Focused element: {Keyboard.FocusedElement?.GetType().Name ?? "none"}.");
         var zoom = (TextBlock)editor.FindName("ZoomText");
         var original = zoom.Text;
         await PressZoom(0x6B);
@@ -182,17 +188,42 @@ public partial class ScreenshotApp
             }
         }
 
-        static async Task PressZoom(byte key, bool shift = false)
+        async Task PressZoom(byte key, bool shift = false)
         {
-            keybd_event(0x11, 0, 0, 0);
-            if (shift)
-                keybd_event(0x10, 0, 0, 0);
-            keybd_event(key, 0, 0, 0);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            keybd_event(key, 0, 2, 0);
-            if (shift)
-                keybd_event(0x10, 0, 2, 0);
-            keybd_event(0x11, 0, 2, 0);
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var expected = KeyInterop.KeyFromVirtualKey(key);
+            var lastKey = Key.None;
+            var modifiers = ModifierKeys.None;
+            KeyEventHandler onKey = (_, args) =>
+            {
+                lastKey = args.Key;
+                modifiers = Keyboard.Modifiers;
+                if (args.Key == expected && args.Handled)
+                    received.TrySetResult();
+            };
+            editor.AddHandler(Keyboard.PreviewKeyDownEvent, onKey, handledEventsToo: true);
+            try
+            {
+                keybd_event(0x11, 0, 0, 0);
+                if (shift)
+                    keybd_event(0x10, 0, 0, 0);
+                keybd_event(key, 0, 0, 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"The editor did not handle {expected} for zoom. " +
+                    $"Last key was {lastKey} with {modifiers}. Editor active: {editor.IsActive}. " +
+                    $"Image focused: {surface.IsKeyboardFocused}.", error);
+            }
+            finally
+            {
+                keybd_event(key, 0, 2, 0);
+                if (shift)
+                    keybd_event(0x10, 0, 2, 0);
+                keybd_event(0x11, 0, 2, 0);
+                editor.RemoveHandler(Keyboard.PreviewKeyDownEvent, onKey);
+            }
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
     }
@@ -312,7 +343,7 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end)
+    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end, Action? beforeRelease = null)
     {
         await MoveMouse(target, start);
         try
@@ -320,6 +351,7 @@ public partial class ScreenshotApp
             await SendButton(UIElement.MouseDownEvent, 0x0002);
             if (end != start)
                 await MoveMouse(target, end);
+            beforeRelease?.Invoke();
         }
         finally
         {
@@ -534,10 +566,122 @@ public partial class ScreenshotApp
         if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
             !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready")
             throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
+        gallery.SetUpdateState(UpdateState.Blocked);
+        if (update.IsEnabled || status.Text != $"{running}\nAutomatic updates blocked" ||
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("warning")))
+            throw new InvalidOperationException("The gallery did not warn that Windows blocked automatic updates.");
         gallery.SetUpdateState(UpdateState.UpToDate);
         if (status.Text != $"{running}\nUp to date")
             throw new InvalidOperationException("The gallery kept showing an unavailable update.");
         list.SelectedIndex = -1;
+
+        list.UpdateLayout();
+        var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var initialWidth = tile.ActualWidth;
+        if (initialWidth <= 115 || ResizeTile(120) <= initialWidth || Math.Abs(ResizeTile(-120) - initialWidth) > 1)
+            throw new InvalidOperationException("The gallery did not show larger thumbnails and resize them with the mouse wheel.");
+        list.ScrollIntoView(list.Items[^1]);
+
+        double ResizeTile(int delta)
+        {
+            tile.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+            {
+                RoutedEvent = Mouse.PreviewMouseWheelEvent
+            });
+            list.UpdateLayout();
+            return tile.ActualWidth;
+        }
+    }
+
+    private static async Task VerifyGalleryDrop(CaptureFile capture, string folder)
+    {
+        var gallery = new GalleryWindow();
+        gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
+        var dropTarget = new Border { Background = Brushes.White, AllowDrop = true };
+        var workArea = SystemParameters.WorkArea;
+        var target = new Window
+        {
+            Content = dropTarget, Width = 240, Height = 140, Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = workArea.Left + 12, Top = workArea.Top + 12
+        };
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var destination = Path.Combine(folder, "Gallery drop.png");
+        string? source = null;
+        gallery.DragCompleted += () => finished.TrySetResult();
+        dropTarget.DragEnter += SetDropEffect;
+        dropTarget.DragOver += SetDropEffect;
+        void SetDropEffect(object sender, DragEventArgs e)
+        {
+            var acceptsDrop = e.Data.GetDataPresent(DataFormats.FileDrop) && e.AllowedEffects == DragDropEffects.Copy;
+            e.Effects = acceptsDrop ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+            if (acceptsDrop)
+                entered.TrySetResult();
+        }
+        dropTarget.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && Path.GetExtension(files[0]) == ".png")
+            {
+                source = files[0];
+                File.Copy(source, destination);
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+            }
+        };
+
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
+        ShowForScreenshot(target, activate: true);
+        try
+        {
+            gallery.Present(activate: true, new WindowInteropHelper(target).Handle);
+            gallery.UpdateLayout();
+            var list = (ListBox)gallery.FindName("PreviewList");
+            var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var pressed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            list.PreviewMouseLeftButtonDown += (_, _) => pressed.TrySetResult();
+            await MoveMouse(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
+            mouse_event(0x0002, 0, 0, 0, 0);
+            await pressed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var end = dropTarget.PointToScreen(new Point(dropTarget.ActualWidth / 2, dropTarget.ActualHeight / 2));
+            await Task.Run(async () =>
+            {
+                try
+                {
+                    if (!SetCursorPos((int)Math.Round(end.X), (int)Math.Round(end.Y)))
+                        throw new InvalidOperationException("Could not move the screenshot to the drop target.");
+                    await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                }
+                finally
+                {
+                    mouse_event(0x0004, 0, 0, 0, 0);
+                }
+            });
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            if (source is null || File.Exists(source) || gallery.IsVisible || !File.Exists(destination))
+                throw new InvalidOperationException("The gallery did not copy a single PNG and clean up its temporary file.");
+
+            var original = Images.Read(capture.OriginalPath);
+            var edits = CaptureStore.LoadEdits(capture);
+            var cropped = Images.Crop(original, edits.Crop);
+            var png = Images.Read(destination);
+            var sample = new Int32Rect(50, 115, 1, 1);
+            if (png.PixelWidth != cropped.PixelWidth || png.PixelHeight != cropped.PixelHeight ||
+                ReadPixel(png, sample).SequenceEqual(ReadPixel(cropped, sample)) ||
+                !ReadPixel(png, sample).SequenceEqual(ReadPixel(Images.Compose(cropped, edits.Annotations), sample)))
+                throw new InvalidOperationException("The dropped PNG did not include the saved crop and annotations.");
+        }
+        finally
+        {
+            if (NativeMethods.GetAsyncKeyState(0x01) < 0)
+                mouse_event(0x0004, 0, 0, 0, 0);
+            gallery.CloseForExit();
+            target.Close();
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified Windows file drag-and-drop of one rendered PNG with the saved crop and annotations.");
     }
 
     private static async Task VerifyGalleryDismissal(CaptureFile capture)
@@ -612,25 +756,23 @@ public partial class ScreenshotApp
 
                 var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var dismissedWhilePressed = false;
                 RoutedEventHandler onClick = (_, _) => clicked.TrySetResult();
                 DependencyPropertyChangedEventHandler onVisibilityChanged = (_, _) =>
                 {
                     if (!gallery.IsVisible)
-                    {
-                        dismissedWhilePressed = Mouse.LeftButton == MouseButtonState.Pressed;
                         dismissed.TrySetResult();
-                    }
                 };
                 button.Click += onClick;
                 gallery.IsVisibleChanged += onVisibilityChanged;
                 try
                 {
                     var point = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
-                    await DragLeftMouse(button, point, point + new Vector(1, 0));
+                    await DragLeftMouse(button, point, point + new Vector(1, 0), beforeRelease: () =>
+                    {
+                        if (!gallery.IsVisible)
+                            throw new InvalidOperationException("The gallery hid before the outside click was released.");
+                    });
                     await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
-                    if (dismissedWhilePressed)
-                        throw new InvalidOperationException("The gallery hid before the outside click was released.");
                 }
                 catch (TimeoutException error)
                 {

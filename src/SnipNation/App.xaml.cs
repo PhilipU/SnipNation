@@ -38,6 +38,7 @@ public partial class App : Application
     private bool _applyingWhenIdle;
 
     internal bool McpMode { get; init; }
+    internal UpdateService? StartupUpdates { get; init; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -47,7 +48,7 @@ public partial class App : Application
 
         var preferences = UserSettings.LoadPreferences();
         Brand.ApplyTheme(preferences.Theme);
-        _updates = new UpdateService(VelopackLocator.Current, preferences.UpdateChannel, preferences.AutomaticUpdates);
+        _updates = StartupUpdates ?? new UpdateService(VelopackLocator.Current, preferences.UpdateChannel, preferences.AutomaticUpdates);
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
         _gallery = new GalleryWindow(_updates.RunningVersion);
         UserSettings.RememberWindowSize(_gallery, "GallerySize");
@@ -58,16 +59,18 @@ public partial class App : Application
         _gallery.UpdateRestartRequested += () => _ = ExitAsync(restartForUpdate: true);
         _gallery.EditRequested += capture => _ = EditAsync(capture);
         _gallery.CopyRequested += capture => _ = CopyAsync(capture);
+        _gallery.DragCompleted += ApplyUpdateIfIdle;
 
         _hotkey = new GlobalHotkey();
         _hotkey.Pressed += StartCapture;
         CreateTray();
         RegisterPreferredShortcut();
         _ = LoadHistoryAsync();
-        var canUpdate = _updates.CanInstallUpdates;
-        _gallery.SetUpdateState(canUpdate ? UpdateState.Checking : UpdateState.Unavailable);
-        if (canUpdate)
+        if (_updates.IsUpdaterBlocked)
+            ShowUpdateBlocked();
+        else if (_updates.CanInstallUpdates)
         {
+            _gallery.SetUpdateState(UpdateState.Checking);
             var token = _stopping.Token;
             _ = Task.Run(() => _updates.RunAsync(UpdateStatusChanged, token), token);
         }
@@ -207,7 +210,14 @@ public partial class App : Application
     {
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (_stopping.IsCancellationRequested || channel != _updates.Channel)
+            if (_stopping.IsCancellationRequested)
+                return;
+            if (_updates.IsUpdaterBlocked)
+            {
+                ShowUpdateBlocked();
+                return;
+            }
+            if (channel != _updates.Channel)
                 return;
 
             if (state == UpdateState.UpToDate)
@@ -225,8 +235,16 @@ public partial class App : Application
         });
     }
 
+    private void ShowUpdateBlocked()
+    {
+        ClearReadyUpdate();
+        _gallery.SetUpdateState(UpdateState.Blocked);
+        if (_updates.AutomaticUpdates && _updates.ShouldNotifyAutomaticUpdateFailure())
+            ShowTrayStatus("Automatic updates are unavailable.");
+    }
+
     private bool ReadyForAutomaticUpdate => _updates.AutomaticUpdates && _readyUpdate is not null && !_exiting && !_dialogOpen &&
-        _captureTask is not { IsCompleted: false } && _editors.Count == 0 && _opening.Count == 0;
+        _captureTask is not { IsCompleted: false } && !_gallery.IsDragging && _editors.Count == 0 && _opening.Count == 0;
 
     private async void ApplyUpdateIfIdle()
     {
@@ -505,7 +523,7 @@ public partial class App : Application
                 return;
 
             var editor = new EditorWindow(capture, document.Image, document.Saved, _presets);
-            UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
+            UserSettings.RememberWindowSize(editor, UserSettings.EditorSize, constrainToPrimary: false);
             editor.OpenImageRequested += () => _ = OpenImageAsync(editor);
             var captureFolder = Path.GetDirectoryName(capture.DirectoryPath);
             editor.Saved += () =>
@@ -539,15 +557,10 @@ public partial class App : Application
     {
         try
         {
-            var document = await Task.Run(() =>
-            {
-                var edits = CaptureStore.LoadEdits(capture);
-                var image = Images.Crop(Images.Read(capture.OriginalPath), edits.Crop);
-                return (Image: image, edits.Annotations);
-            });
+            var image = await Task.Run(() => Images.ReadRendered(capture));
             if (_exiting || _captureTask is { IsCompleted: false })
                 return;
-            var copied = await Images.CopyAsync(Images.Compose(document.Image, document.Annotations));
+            var copied = await Images.CopyAsync(image);
             _gallery.ShowStatus(copied ? null : "Clipboard is busy.");
         }
         catch (Exception error) when (Images.IsFileError(error))
@@ -567,6 +580,11 @@ public partial class App : Application
         catch (Exception error) when (Images.IsFileError(error) || error is InvalidOperationException or Win32Exception)
         {
             Trace.TraceWarning("Restart to update: {0}", error.Message);
+        }
+        if (_updates.IsUpdaterBlocked)
+        {
+            ShowUpdateBlocked();
+            return false;
         }
         ClearReadyUpdate();
         _gallery.SetUpdateState(_updates.CanInstallUpdates ? UpdateState.Failed : UpdateState.Unavailable);

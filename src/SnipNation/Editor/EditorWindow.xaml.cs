@@ -3,12 +3,15 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Imaging;
+using SnipNation.Windows;
+using Forms = System.Windows.Forms;
 
 namespace SnipNation.Editor;
 
@@ -105,6 +108,21 @@ public partial class EditorWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        var area = Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea;
+        var dpi = NativeMethods.GetDpiForWindow(handle);
+        var scale = (dpi == 0 ? 96 : dpi) / 96.0;
+        if (Width * scale > area.Width || Height * scale > area.Height)
+        {
+            var availableWidth = area.Width / scale;
+            var availableHeight = area.Height / scale;
+            MinWidth = Math.Min(MinWidth, availableWidth);
+            MinHeight = Math.Min(MinHeight, availableHeight);
+            Width = Math.Min(Width, availableWidth);
+            Height = Math.Min(Height, availableHeight);
+            Left = area.Left / scale + (availableWidth - Width) / 2;
+            Top = area.Top / scale + (availableHeight - Height) / 2;
+        }
         Brand.ApplyCaption(this);
     }
 
