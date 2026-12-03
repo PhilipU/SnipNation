@@ -118,10 +118,10 @@ try {
         @{ action = 'add'; annotation = @{ kind = 'line'; points = @(@{ x = 50; y = 110 }, @{ x = 185; y = 110 }) } }
         @{ action = 'add'; annotation = @{ kind = 'highlight'; points = @(@{ x = 53; y = 60 }, @{ x = 170; y = 90 }) } }
         @{ action = 'add'; annotation = @{ kind = 'freehand'; points = @(@{ x = 205; y = 95 }, @{ x = 232; y = 107 }, @{ x = 244; y = 86 }) } }
-        @{ action = 'add'; annotation = @{ kind = 'text'; text = 'Save the document'; textWidth = 100; points = @(@{ x = 30; y = 130 }); style = @{ size = 18; outline = $true } } }
+        @{ action = 'add'; annotation = @{ kind = 'text'; text = 'Save the document'; textWidth = 100; textHeight = 32; points = @(@{ x = 30; y = 130 }); style = @{ size = 18; outline = $true } } }
         @{ action = 'add'; annotation = @{ kind = 'obscure'; preset = 9; points = @(@{ x = 140; y = 130 }, @{ x = 220; y = 155 }); style = @{ filter = 'pixelate'; size = 1 }; transform = @{ m11 = 1; m12 = 0; m21 = 0; m22 = 1; x = 10; y = 4 } } }
         @{ action = 'add'; annotation = @{ kind = 'control'; preset = 5; text = 'Keep a copy'; points = @(@{ x = 24; y = 70 }, @{ x = 143; y = 99 }); style = @{ control = @{ checked = $true } } } }
-        @{ action = 'add'; annotation = @{ kind = 'speechBubble'; text = 'Choose Save'; points = @(@{ x = 130; y = 10 }, @{ x = 260; y = 43 }, @{ x = 170; y = 55 }) } }
+        @{ action = 'add'; annotation = @{ kind = 'speechBubble'; points = @(@{ x = 130; y = 10 }, @{ x = 260; y = 43 }, @{ x = 170; y = 55 }); style = @{ bubble = 'cloud' } } }
         @{ action = 'add'; annotation = @{ kind = 'eraser'; points = @(@{ x = 10; y = 10 }, @{ x = 46; y = 10 }) } }
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $initialRevision; operations = $operations }
@@ -132,13 +132,15 @@ try {
     Assert-Result ($document.annotations[0].style.color -eq '#FF4D6CEE') 'The custom color was not applied.'
     Assert-Result ($document.annotations[7].style.size -eq 1) 'The one-pixel filter strength was not saved.'
     Assert-Result ($document.annotations[8].style.control.shape -ceq 'checkBox' -and $document.annotations[8].style.control.checked -eq $true) 'The selected check box did not retain its shape and state.'
-    Assert-Result ($document.annotations[6].textWidth -eq 100 -and $document.annotations[9].text -eq 'Choose Save' -and
-        $document.annotations[10].kind -eq 'eraser') 'The text width, speech bubble, or eraser stroke was lost.'
+    Assert-Result ($document.annotations[6].textWidth -eq 100 -and $document.annotations[6].textHeight -eq 32 -and
+        $document.annotations[9].style.bubble -eq 'cloud' -and $document.annotations[9].text -eq '' -and
+        $document.annotations[10].kind -eq 'eraser') 'The text dimensions, blank cloud bubble, or eraser stroke was lost.'
 
     $changes = @(
         @{ action = 'update'; index = 0; annotation = @{ style = @{ frame = 'ellipse'; size = 6 } } }
         @{ action = 'update'; index = 7; annotation = @{ style = @{ filter = 'gaussianBlur'; size = 3 } } }
         @{ action = 'update'; index = 8; annotation = @{ text = 'Keep an original'; style = @{ control = @{ checked = $false } } } }
+        @{ action = 'update'; index = 9; annotation = @{ text = 'Choose Save'; style = @{ bubble = 'burst' } } }
         @{ action = 'remove'; index = 4 }
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $document.revision; operations = $changes; includePreview = $false }
@@ -146,6 +148,7 @@ try {
     Assert-Result ($document.annotations.Count -eq 10 -and $document.annotations[0].style.frame -eq 'ellipse') 'An update or removal failed.'
     Assert-Result ($document.annotations[6].style.filter -eq 'gaussianBlur' -and $document.annotations[6].transform.x -eq 10) 'Editing the filter lost the region or its transform.'
     Assert-Result ($document.annotations[7].text -eq 'Keep an original' -and $document.annotations[7].style.control.checked -eq $false) 'Editing the check box did not update its caption and state.'
+    Assert-Result ($document.annotations[8].text -eq 'Choose Save' -and $document.annotations[8].style.bubble -eq 'burst') 'Editing the speech bubble did not update its text and shape.'
     $reset = @(@{ action = 'reset' })
     $preview = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $document.revision; operations = $reset; save = $false }
     Test-Preview $preview 320 200

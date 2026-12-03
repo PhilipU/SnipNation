@@ -43,7 +43,7 @@ public partial class ScreenshotApp
         var buttons = (UniformGrid)editor.FindName("PresetButtons");
         ((Button)buttons.Children[textPosition]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         editor.StartInlineText(presets.Get(AnnotationKind.Text, textPreset)
-            .CreateAnnotation(AnnotationKind.Text, [new(63, 384)], textPreset));
+            .CreateAnnotation(AnnotationKind.Text, [new(63, 364)], textPreset) with { TextWidth = 430, TextHeight = 60 });
         var text = (TextBox)editor.FindName("InlineText");
         text.Text = "Summarize this section.";
         text.CaretIndex = text.Text.Length;
@@ -357,19 +357,20 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end, Action? beforeRelease = null)
+    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end,
+        Action? beforeRelease = null, bool preview = false)
     {
         await MoveMouse(target, start);
         try
         {
-            await SendButton(UIElement.MouseDownEvent, 0x0002);
+            await SendButton(preview ? Mouse.PreviewMouseDownEvent : Mouse.MouseDownEvent, 0x0002);
             if (end != start)
                 await MoveMouse(target, end);
             beforeRelease?.Invoke();
         }
         finally
         {
-            await SendButton(UIElement.MouseUpEvent, 0x0004);
+            await SendButton(preview ? Mouse.PreviewMouseUpEvent : Mouse.MouseUpEvent, 0x0004);
         }
 
         async Task SendButton(RoutedEvent input, uint flags)

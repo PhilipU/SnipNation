@@ -39,10 +39,13 @@ public sealed class CaptureStoreTests : IDisposable
             new(AnnotationKind.Freehand, [new(0, 0), new(5, 10), new(8, 12)], 0xFFDC2633, 4),
             new(AnnotationKind.Highlight, [new(120, 40), new(230, 70)], 0x66FFD43B, 4),
             new(AnnotationKind.Text, [new(30, 90)], 0xFFFFFFFF, 24, "Open\nSave…",
-                Bold: true, PresetIndex: 5, Font: AnnotationFont.Monospace, Outline: true),
+                Bold: true, PresetIndex: 5, Font: AnnotationFont.Monospace, Outline: true, TextWidth: 140, TextHeight: 75),
             new(AnnotationKind.Frame, [new(4, 4), new(90, 37)], 0xFFFFCF22, 4,
                 Pattern: StrokePattern.Dotted, PresetIndex: 3, Frame: FrameShape.Cloud),
-            new(AnnotationKind.Number, [new(22, 35)], 0xFF278747, 28, PresetIndex: 0, Number: 1)
+            new(AnnotationKind.Number, [new(22, 35)], 0xFF278747, 28, PresetIndex: 0, Number: 1),
+            new(AnnotationKind.SpeechBubble, [new(10, 10), new(130, 60), new(35, 75)], 0xFFDE3749, 20,
+                Bubble: SpeechBubbleShape.Star),
+            new(AnnotationKind.SpeechBubble, [new(130, 10), new(220, 60), new(160, 75)], 0xFF278747, 20)
         ];
 
         Assert.Empty(CaptureStore.LoadEdits(capture).Annotations);
@@ -56,6 +59,9 @@ public sealed class CaptureStoreTests : IDisposable
             Assert.Equal(annotations[index].Points, restored[index].Points);
             Assert.Equal(annotations[index], restored[index] with { Points = annotations[index].Points });
         }
+        var presets = new AnnotationPresetStore(_root);
+        presets.Save(AnnotationKind.SpeechBubble, 0, annotations[^2].Style);
+        Assert.Equal(annotations[^2].Style, presets.Load(AnnotationKind.SpeechBubble, 0));
         Assert.Equal("original", File.ReadAllText(reopened.OriginalPath));
     }
 

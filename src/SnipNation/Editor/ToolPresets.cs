@@ -106,10 +106,14 @@ internal sealed class ToolPresets(string directory)
         ],
         [AnnotationKind.SpeechBubble] =
         [
-            new(Green, 24, Bold: true), new(Blue, 20, Font: AnnotationFont.Serif),
-            new(Red, 20, Font: AnnotationFont.Monospace), new(Yellow, 24, Bold: true),
-            new(Orange, 24, Font: AnnotationFont.Serif), new(Purple, 22, Font: AnnotationFont.Monospace),
-            new(Cyan, 26, Bold: true), new(Pink, 22, Font: AnnotationFont.Serif)
+            new(Green, 24, Bold: true, Bubble: SpeechBubbleShape.Oval),
+            new(Blue, 20, Font: AnnotationFont.Serif, Bubble: SpeechBubbleShape.Cloud),
+            new(Red, 20, Font: AnnotationFont.Monospace, Bubble: SpeechBubbleShape.Burst),
+            new(Yellow, 24, Bold: true, Bubble: SpeechBubbleShape.Star),
+            new(Orange, 24, Font: AnnotationFont.Serif, Bubble: SpeechBubbleShape.Oval),
+            new(Purple, 22, Font: AnnotationFont.Monospace, Bubble: SpeechBubbleShape.Cloud),
+            new(Cyan, 26, Bold: true, Bubble: SpeechBubbleShape.Burst),
+            new(Pink, 22, Font: AnnotationFont.Serif, Bubble: SpeechBubbleShape.Star)
         ],
         [AnnotationKind.Eraser] =
         [
@@ -222,6 +226,9 @@ internal sealed class ToolPresets(string directory)
     internal static string FrameShapeLabel(FrameShape shape) =>
         shape == FrameShape.RoundedRectangle ? "Rounded rectangle" : shape.ToString();
 
+    internal static string BubbleShapeLabel(SpeechBubbleShape shape) =>
+        shape == SpeechBubbleShape.RoundedRectangle ? "Rounded rectangle" : shape.ToString();
+
     internal static string NumberShapeLabel(NumberShape shape) =>
         shape == NumberShape.RoundedSquare ? "Rounded square" : shape.ToString();
 
@@ -270,6 +277,7 @@ internal sealed class ToolPresets(string directory)
         };
         var description = kind switch
         {
+            AnnotationKind.SpeechBubble => $"{color}, {BubbleShapeLabel(style.Bubble)}, {details}",
             AnnotationKind.Obscure => $"{details}, {size}",
             AnnotationKind.Eraser => $"Background color, {size}",
             _ => $"{color}, {details}"

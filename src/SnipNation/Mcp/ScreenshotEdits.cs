@@ -43,7 +43,8 @@ internal sealed record StylePatch(
     NumberShape? Marker = null,
     ConnectorStyle? Connector = null,
     [property: Description("Blur or pixelation method for an obscure region.")] ObscureEffect? Filter = null,
-    [property: Description("Shape and state for a Windows control annotation.")] ControlStylePatch? Control = null)
+    [property: Description("Shape and state for a Windows control annotation.")] ControlStylePatch? Control = null,
+    [property: Description("Body shape for a speech bubble.")] SpeechBubbleShape? Bubble = null)
 {
     internal AnnotationStyle Apply(AnnotationStyle style, AnnotationKind kind)
     {
@@ -84,7 +85,8 @@ internal sealed record StylePatch(
             Marker = Marker ?? style.Marker,
             Connector = Connector ?? style.Connector,
             Filter = filter,
-            Control = control
+            Control = control,
+            Bubble = Bubble ?? style.Bubble
         };
     }
 
@@ -100,7 +102,7 @@ internal sealed record StylePatch(
     internal static object Describe(AnnotationStyle style) => new
     {
         Color = $"#{style.Argb:X8}", style.Size, style.Pattern, style.Arrowhead, style.Bold,
-        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter, style.Control
+        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter, style.Control, style.Bubble
     };
 }
 
@@ -114,7 +116,8 @@ internal sealed record AnnotationPatch(
     [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null,
     [property: Description("Optional affine transform. x' = m11*x + m21*y + x offset; y' = m12*x + m22*y + y offset.")]
     AnnotationTransform? Transform = null,
-    [property: Description("Wrapping width for text in image pixels. Use zero for unwrapped text.")] double? TextWidth = null);
+    [property: Description("Wrapping width for text in image pixels. Use zero for unwrapped text.")] double? TextWidth = null,
+    [property: Description("Minimum height for boxed text in image pixels. Use zero for automatic height.")] double? TextHeight = null);
 
 internal sealed record ScreenshotEdit(
     EditAction Action,
@@ -189,8 +192,8 @@ internal static class ScreenshotEdits
             throw new McpException("To change an annotation kind, remove it and add a new one.");
         if (kind == AnnotationKind.Image && (previous?.Image is null || patch.Preset is not null))
             throw new McpException("Paste images in the editor. Pasted images do not use presets.");
-        if (patch.TextWidth.HasValue && kind != AnnotationKind.Text)
-            throw new McpException("Wrapping width applies to text annotations.");
+        if ((patch.TextWidth.HasValue || patch.TextHeight.HasValue) && kind != AnnotationKind.Text)
+            throw new McpException("Text box dimensions apply to text annotations.");
 
         if (patch.Points is { } supplied && supplied.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
             point.X < 0 || point.Y < 0 || point.X > width || point.Y > height))
@@ -205,14 +208,15 @@ internal static class ScreenshotEdits
             style = style with { Argb = background ?? previous!.Argb, Pattern = StrokePattern.Solid };
         var text = patch.Text ?? previous?.Text ?? (style.Control is { } control ? AnnotationGraphics.ControlDefaults(control.Shape).Text : "");
         var number = kind == AnnotationKind.Number ? patch.Number ?? previous?.Number ?? nextNumber : 0;
-        if (kind is AnnotationKind.Text or AnnotationKind.SpeechBubble && string.IsNullOrWhiteSpace(text))
+        if (kind == AnnotationKind.Text && string.IsNullOrWhiteSpace(text))
             throw new McpException("Provide text for the text annotation.");
 
         var result = style.CreateAnnotation(kind, points, preset, text, number) with
         {
             Image = previous?.Image,
             Transform = patch.Transform ?? previous?.Transform,
-            TextWidth = patch.TextWidth == 0 ? null : patch.TextWidth ?? previous?.TextWidth
+            TextWidth = patch.TextWidth == 0 ? null : patch.TextWidth ?? previous?.TextWidth,
+            TextHeight = patch.TextWidth == 0 || patch.TextHeight == 0 ? null : patch.TextHeight ?? previous?.TextHeight
         };
         if (!CaptureStore.IsValidAnnotation(result))
             throw new McpException("Check the annotation points, style, step number, and transform for the chosen kind.");

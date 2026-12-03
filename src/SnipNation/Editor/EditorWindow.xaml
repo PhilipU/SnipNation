@@ -99,7 +99,9 @@
                 <Border x:Name="ZoomCanvas" Background="Transparent" PreviewMouseWheel="ZoomWithWheel"
                         Padding="16" MinWidth="{Binding ViewportWidth, ElementName=Viewport}"
                         MinHeight="{Binding ViewportHeight, ElementName=Viewport}">
-                    <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid x:Name="ImageLayout" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          PreviewMouseLeftButtonDown="BeginInlineResize" PreviewMouseMove="MoveInlineResize"
+                          PreviewMouseLeftButtonUp="EndInlineResize" LostMouseCapture="InlineResizeLostCapture">
                         <Decorator x:Name="CanvasHost" />
                         <Canvas>
                             <TextBox x:Name="InlineText" Visibility="Collapsed" MinWidth="96" Padding="0" BorderThickness="0"

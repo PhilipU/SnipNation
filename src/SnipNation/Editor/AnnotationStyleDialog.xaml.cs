@@ -29,7 +29,8 @@ public partial class AnnotationStyleDialog : Window
         var numberVisibility = isNumber ? Visibility.Visible : Visibility.Collapsed;
         SizeRow.Visibility = isHighlight ? Visibility.Collapsed : Visibility.Visible;
         ArrowShapeRow.Visibility = annotation.Kind == AnnotationKind.Arrow ? Visibility.Visible : Visibility.Collapsed;
-        FrameShapeRow.Visibility = annotation.Kind == AnnotationKind.Frame ? Visibility.Visible : Visibility.Collapsed;
+        FrameShapeRow.Visibility = annotation.Kind is AnnotationKind.Frame or AnnotationKind.SpeechBubble
+            ? Visibility.Visible : Visibility.Collapsed;
         OpacityRow.Visibility = isHighlight ? Visibility.Visible : Visibility.Collapsed;
         FontRow.Visibility = textVisibility;
         BoldBox.Visibility = textVisibility;
@@ -110,6 +111,9 @@ public partial class AnnotationStyleDialog : Window
         if (annotation.Kind == AnnotationKind.Frame)
             SetOptions(FrameShapeBox, Enum.GetValues<FrameShape>(), annotation.Frame, ToolPresets.FrameShapeLabel,
                 frame => annotation.Style with { Frame = frame });
+        else if (annotation.Kind == AnnotationKind.SpeechBubble)
+            SetOptions(FrameShapeBox, Enum.GetValues<SpeechBubbleShape>(), annotation.Bubble, ToolPresets.BubbleShapeLabel,
+                shape => annotation.Style with { Bubble = shape });
         if (isNumber)
         {
             SetOptions(NumberShapeBox, Enum.GetValues<NumberShape>(), annotation.Marker, ToolPresets.NumberShapeLabel,
@@ -150,7 +154,7 @@ public partial class AnnotationStyleDialog : Window
                 }
                 : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex,
                     style.Control is null ? _annotation.Text : ControlTextBox.Text.ReplaceLineEndings("\n"), Number)
-                    with { Transform = _annotation.Transform, TextWidth = _annotation.TextWidth };
+                    with { Transform = _annotation.Transform, TextWidth = _annotation.TextWidth, TextHeight = _annotation.TextHeight };
         }
     }
 
@@ -168,7 +172,8 @@ public partial class AnnotationStyleDialog : Window
                 SelectedValue(PatternBox, _annotation.Pattern), SelectedValue(ArrowShapeBox, _annotation.Arrowhead),
                 BoldBox.IsChecked == true, SelectedValue(FontBox, _annotation.Font), OutlineBox.IsChecked == true,
                 SelectedValue(FrameShapeBox, _annotation.Frame), SelectedValue(NumberShapeBox, _annotation.Marker),
-                SelectedValue(ConnectorBox, _annotation.Connector), SelectedValue(FilterBox, _annotation.Filter), control);
+                SelectedValue(ConnectorBox, _annotation.Connector), SelectedValue(FilterBox, _annotation.Filter), control,
+                SelectedValue(FrameShapeBox, _annotation.Bubble));
         }
     }
 

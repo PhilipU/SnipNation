@@ -22,7 +22,7 @@ Download the [Stable installer](https://github.com/philipthamm/SnipNation/releas
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
 3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Scroll with the mouse wheel and hold **Ctrl** to resize thumbnails. Drag a thumbnail into File Explorer to copy the finished screenshot as a PNG. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it. Click outside the gallery or switch to another window to hide it.
-4. Pick one of the 12 presets for an annotation tool. With **Text**, click to type at the preset size or drag a box to set the font size and wrapping width. Click an existing annotation or press **Esc** to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
+4. Pick one of the 12 presets for an annotation tool. With **Text**, click to type at the preset size or drag a box to set the initial font size and wrapping width. Drag the box handles to make room for more text while keeping the font size. Click an existing annotation or press **Esc** to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
 5. Zoom around the pointer with the mouse wheel over the image or surrounding canvas. You can also use **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
 6. Close the editor to save your edits and undo history with the image. Press **Ctrl+S** to save while you work or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
@@ -99,7 +99,7 @@ Right-click an empty area of the gallery and choose **Open folder in File Explor
 
 ![Twelve Obscure presets previewing strengths for blur, pixelation, and directional filters on a sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-obscure.png)
 
-![Twelve Speech Bubble presets showing different colors and text styles](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-speech-bubble.png)
+![Twelve Speech Bubble presets featuring rounded rectangles, ovals, clouds, bursts, and stars](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-speech-bubble.png)
 
 ![Twelve Eraser presets showing different stroke widths](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-eraser.png)
 
