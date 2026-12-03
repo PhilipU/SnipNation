@@ -343,7 +343,7 @@ public partial class ScreenshotApp
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end)
+    private static async Task DragLeftMouse(FrameworkElement target, Point start, Point end, Action? beforeRelease = null)
     {
         await MoveMouse(target, start);
         try
@@ -351,6 +351,7 @@ public partial class ScreenshotApp
             await SendButton(UIElement.MouseDownEvent, 0x0002);
             if (end != start)
                 await MoveMouse(target, end);
+            beforeRelease?.Invoke();
         }
         finally
         {
@@ -579,6 +580,7 @@ public partial class ScreenshotApp
         var initialWidth = tile.ActualWidth;
         if (initialWidth <= 115 || ResizeTile(120) <= initialWidth || Math.Abs(ResizeTile(-120) - initialWidth) > 1)
             throw new InvalidOperationException("The gallery did not show larger thumbnails and resize them with the mouse wheel.");
+        list.ScrollIntoView(list.Items[^1]);
 
         double ResizeTile(int delta)
         {
@@ -672,7 +674,8 @@ public partial class ScreenshotApp
         }
         finally
         {
-            mouse_event(0x0004, 0, 0, 0, 0);
+            if (NativeMethods.GetAsyncKeyState(0x01) < 0)
+                mouse_event(0x0004, 0, 0, 0, 0);
             gallery.CloseForExit();
             target.Close();
             if (hadCursor)
@@ -753,25 +756,23 @@ public partial class ScreenshotApp
 
                 var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var dismissedWhilePressed = false;
                 RoutedEventHandler onClick = (_, _) => clicked.TrySetResult();
                 DependencyPropertyChangedEventHandler onVisibilityChanged = (_, _) =>
                 {
                     if (!gallery.IsVisible)
-                    {
-                        dismissedWhilePressed = Mouse.LeftButton == MouseButtonState.Pressed;
                         dismissed.TrySetResult();
-                    }
                 };
                 button.Click += onClick;
                 gallery.IsVisibleChanged += onVisibilityChanged;
                 try
                 {
                     var point = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
-                    await DragLeftMouse(button, point, point + new Vector(1, 0));
+                    await DragLeftMouse(button, point, point + new Vector(1, 0), beforeRelease: () =>
+                    {
+                        if (!gallery.IsVisible)
+                            throw new InvalidOperationException("The gallery hid before the outside click was released.");
+                    });
                     await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
-                    if (dismissedWhilePressed)
-                        throw new InvalidOperationException("The gallery hid before the outside click was released.");
                 }
                 catch (TimeoutException error)
                 {
