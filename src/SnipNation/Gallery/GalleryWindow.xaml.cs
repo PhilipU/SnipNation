@@ -31,6 +31,8 @@ public partial class GalleryWindow : Window
     private bool _updateReady;
     private bool _closing;
 
+    public ScaleTransform ThumbnailScale { get; } = new();
+
     public GalleryWindow() : this(UpdateService.BuildVersion)
     {
     }
@@ -44,7 +46,10 @@ public partial class GalleryWindow : Window
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible)
+            {
+                _dragItem = null;
                 StopWatchingOutsideClicks();
+            }
         };
         Closed += (_, _) => StopWatchingOutsideClicks();
         SetUpdateState(UpdateState.Unavailable);
@@ -141,17 +146,24 @@ public partial class GalleryWindow : Window
             UpdateState.Downloading => "Downloading update…",
             UpdateState.UpToDate => "Up to date",
             UpdateState.Available => "Update ready",
+            UpdateState.Blocked => "Automatic updates blocked",
             UpdateState.Failed when availableVersion is not null => "Could not download update",
             UpdateState.Failed => "Could not check for updates",
             _ => "Updates unavailable"
         };
         UpdateStatus.Text = $"{version}\n{status}";
         _updateReady = state == UpdateState.Available;
-        var action = _updateReady ? "Restart to update" : "Check for updates";
-        CheckUpdatesButton.Content = SvgIconExtension.GetIcon(_updateReady ? "apply" : "refresh");
+        var (action, icon) = state switch
+        {
+            UpdateState.Available => ("Restart to update", "apply"),
+            UpdateState.Blocked => (status, "warning"),
+            _ => ("Check for updates", "refresh")
+        };
+        CheckUpdatesButton.Content = SvgIconExtension.GetIcon(icon);
         CheckUpdatesButton.ToolTip = action;
         AutomationProperties.SetName(CheckUpdatesButton, action);
-        CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Downloading or UpdateState.Unavailable);
+        CheckUpdatesButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Downloading or
+            UpdateState.Unavailable or UpdateState.Blocked);
     }
 
     internal void ShowStatus(string? status)
@@ -183,7 +195,7 @@ public partial class GalleryWindow : Window
 
     private nint TrackOutsideClick(int code, nint message, nint data)
     {
-        if (code >= 0)
+        if (code >= 0 && !IsDragging)
         {
             var input = (int)message;
             switch (input)
@@ -256,7 +268,7 @@ public partial class GalleryWindow : Window
     protected override void OnDeactivated(EventArgs e)
     {
         base.OnDeactivated(e);
-        if (IsVisible)
+        if (IsVisible && !IsDragging)
         {
             _dismiss ??= Dispatcher.InvokeAsync(() =>
             {
@@ -335,6 +347,18 @@ public partial class GalleryWindow : Window
     }
 
     private void PreviewRightClick(object sender, MouseButtonEventArgs e) => PreviewList.SelectedItem = ItemFromEvent(e);
+
+    private void ZoomThumbnails(object sender, MouseWheelEventArgs e)
+    {
+        if (_items.Count == 0 || IsDragging)
+            return;
+
+        var scale = Math.Clamp(ThumbnailScale.ScaleX * Math.Pow(1.2, e.Delta / 120.0), 0.6, 1.6);
+        ThumbnailScale.ScaleX = ThumbnailScale.ScaleY = scale;
+        if (ItemFromEvent(e) is { } item)
+            PreviewList.ScrollIntoView(item);
+        e.Handled = true;
+    }
 
     private GalleryItem? ItemFromEvent(RoutedEventArgs e) =>
         e.OriginalSource is DependencyObject source &&

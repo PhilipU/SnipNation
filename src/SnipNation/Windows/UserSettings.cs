@@ -177,7 +177,7 @@ internal static class UserSettings
         return true;
     }
 
-    internal static void RememberWindowSize(Window window, string name)
+    internal static void RememberWindowSize(Window window, string name, bool constrainToPrimary = true)
     {
         try
         {
@@ -185,7 +185,8 @@ internal static class UserSettings
             if (key?.GetValue(name) is string json && JsonSerializer.Deserialize<WindowSize>(json) is { } size &&
                 double.IsFinite(size.Width) && double.IsFinite(size.Height) && size.Width > 0 && size.Height > 0)
             {
-                var area = SystemParameters.WorkArea;
+                var area = constrainToPrimary ? SystemParameters.WorkArea :
+                    new Rect(0, 0, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
                 window.Width = Math.Clamp(size.Width, window.MinWidth, Math.Max(window.MinWidth, area.Width));
                 window.Height = Math.Clamp(size.Height, window.MinHeight, Math.Max(window.MinHeight, area.Height));
             }

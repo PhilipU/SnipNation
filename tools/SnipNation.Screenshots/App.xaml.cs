@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -142,7 +143,7 @@ public partial class ScreenshotApp : Application
         if (ci)
         {
             await VerifyDrawingGestures(firstPage, store, presets);
-            VerifyWindowSizes();
+            VerifyWindowSizes(text, presets);
             await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
             await VerifyMonitorClicks();
@@ -151,6 +152,7 @@ public partial class ScreenshotApp : Application
             VerifyEditorSaveOnClose(firstPage, store, presets);
             VerifyEditorEditHistory(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
+            await VerifyGalleryDrop(text, store.DirectoryPath);
             await VerifyGalleryDismissal(drawing);
         }
         SaveLightEditor(guides, presets, output);
@@ -420,7 +422,7 @@ public partial class ScreenshotApp : Application
                     throw new InvalidOperationException("An automatic update started during MCP activity.");
             }
             if (!updates.ApplyPreparedUpdateOnLaunch() || !await updates.ScheduleRestartAsync(beta, CancellationToken.None) ||
-                betaReady.Starts != 2)
+                betaReady.Starts != 2 || betaReady.Probes != 1)
                 throw new InvalidOperationException("The prepared beta did not launch the installed updater from both entry points.");
 
             var stablePackage = rollback.TargetFullRelease;
@@ -435,12 +437,34 @@ public partial class ScreenshotApp : Application
             if (!updates.ApplyPreparedUpdateOnLaunch() || stableReady.Starts != 2)
                 throw new InvalidOperationException("The prepared stable release was not selected on the next launch.");
 
+            var restricted = new RecordingUpdateLocator(currentStable, folder, installed.FullName, "win")
+            {
+                ProbeDenied = true
+            };
+            updates = new UpdateService(restricted, preferred: null);
+            var states = new List<UpdateState>();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await updates.RunAsync((_, state, _) => states.Add(state), timeout.Token);
+            if (!states.SequenceEqual(new[] { UpdateState.Blocked }) || updates.CanInstallUpdates ||
+                !updates.IsUpdaterBlocked || await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) ||
+                restricted.Probes != 1 || restricted.Started)
+                throw new InvalidOperationException("The update check did not stop after Windows denied the installed updater.");
+
+            var restrictedAtApply = new RecordingUpdateLocator(currentStable, folder, installed.FullName, "win", stablePackage)
+            {
+                ApplyDenied = true
+            };
+            updates = new UpdateService(restrictedAtApply, preferred: null);
+            if (updates.ApplyPreparedUpdateOnLaunch() || !updates.IsUpdaterBlocked || restrictedAtApply.Probes != 1 ||
+                await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) || restrictedAtApply.Starts != 1)
+                throw new InvalidOperationException("Windows denied the prepared update but a restart was scheduled or retried.");
+
             var temporary = Directory.CreateDirectory(Path.Combine(folder, "Temporary updater"));
             File.WriteAllBytes(Path.Combine(temporary.FullName, "Update.exe"), []);
             var tempUpdater = new RecordingUpdateLocator(currentStable, folder, temporary.FullName, "win", stablePackage);
             updates = new UpdateService(tempUpdater, preferred: null);
             if (updates.CanInstallUpdates || updates.ApplyPreparedUpdateOnLaunch() ||
-                await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) || tempUpdater.Started)
+                await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) || tempUpdater.Started || tempUpdater.Probes != 0)
                 throw new InvalidOperationException("SnipNation tried to start an updater in the Windows temporary directory.");
         }
         finally
@@ -448,7 +472,7 @@ public partial class ScreenshotApp : Application
             installed.Delete(recursive: true);
         }
 
-        Console.WriteLine("Verified stable and beta feeds, prepared updates, and installed updater paths for both restart flows.");
+        Console.WriteLine("Verified update channels, installed updater paths, and Windows execution denials.");
 
         void WriteFeed(string channel, string version)
         {
@@ -487,9 +511,10 @@ public partial class ScreenshotApp : Application
         Console.WriteLine("Verified that automatic update failures are reported once across launches.");
     }
 
-    private static void VerifyWindowSizes()
+    private static void VerifyWindowSizes(CaptureFile capture, ToolPresets presets)
     {
         var name = $"WindowSizeTest-{Guid.NewGuid():N}";
+        var editorName = $"{name}-Editor";
         try
         {
             var gallery = new GalleryWindow();
@@ -505,12 +530,38 @@ public partial class ScreenshotApp : Application
             if (Math.Abs(reopened.Width - 430) > 2 || Math.Abs(reopened.Height - 310) > 2)
                 throw new InvalidOperationException("The resized gallery dimensions were not restored.");
             reopened.CloseForExit();
+
+            var original = Images.Read(capture.OriginalPath);
+            var edits = CaptureStore.ReadEdits(capture);
+            var editor = new EditorWindow(capture, original, edits, presets);
+            UserSettings.RememberWindowSize(editor, editorName, constrainToPrimary: false);
+            if (editor.Width <= 960 || editor.Height <= 660)
+                throw new InvalidOperationException("The default editor window was not enlarged.");
+            ShowForScreenshot(editor);
+            var handle = new WindowInteropHelper(editor).Handle;
+            var area = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+            if (!NativeMethods.GetWindowRect(handle, out var bounds) || bounds.Left < area.Left - 1 ||
+                bounds.Top < area.Top - 1 || bounds.Right > area.Right + 1 || bounds.Bottom > area.Bottom + 1)
+                throw new InvalidOperationException("The default editor window did not fit the screen work area.");
+            editor.Width = 750;
+            editor.Height = 470;
+            editor.UpdateLayout();
+            editor.Close();
+
+            var reopenedEditor = new EditorWindow(capture, original, edits, presets);
+            UserSettings.RememberWindowSize(reopenedEditor, editorName, constrainToPrimary: false);
+            ShowForScreenshot(reopenedEditor);
+            if (Math.Abs(reopenedEditor.ActualWidth - 750) > 2 || Math.Abs(reopenedEditor.ActualHeight - 470) > 2)
+                throw new InvalidOperationException("The previously saved editor size was not restored.");
+            reopenedEditor.Close();
         }
         finally
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\SnipNation", writable: true);
             key?.DeleteValue(name, throwOnMissingValue: false);
+            key?.DeleteValue(editorName, throwOnMissingValue: false);
         }
+        Console.WriteLine("Verified default editor bounds and saved gallery and editor sizes.");
     }
 
     private sealed class RecordingUpdateLocator(string version, string folder, string root, string channel,
@@ -518,16 +569,30 @@ public partial class ScreenshotApp : Application
         appDir: root, rootDir: root, updateExe: Path.Combine(root, "Update.exe"), channel), IProcessImpl
     {
         internal int Starts { get; private set; }
+        internal int Probes { get; private set; }
         internal bool Started => Starts > 0;
+        internal bool ProbeDenied { get; init; }
+        internal bool ApplyDenied { get; init; }
         public override List<VelopackAsset> GetLocalPackages() => [.. packages];
 
         void IProcessImpl.StartProcess(string exePath, IEnumerable<string> args, string? workDir, bool showWindow)
         {
             var command = args.ToArray();
-            if (exePath != UpdateExePath || workDir != RootAppDir || !command.Contains("apply") ||
+            if (exePath != UpdateExePath || workDir != RootAppDir)
+                throw new InvalidOperationException("The updater did not start from its installed path.");
+            if (command is ["--version"] && !showWindow)
+            {
+                Probes++;
+                if (ProbeDenied)
+                    throw new Win32Exception(1260);
+                return;
+            }
+            if (!command.Contains("apply") || packages.Length == 0 ||
                 !command.Contains(Path.Combine(PackagesDir!, packages[0].FileName)))
-                throw new InvalidOperationException("The updater did not start from its installed path with the expected package.");
+                throw new InvalidOperationException("The updater did not start with the expected package.");
             Starts++;
+            if (ApplyDenied)
+                throw new Win32Exception(577);
         }
     }
 

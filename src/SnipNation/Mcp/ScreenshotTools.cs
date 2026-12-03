@@ -251,7 +251,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
             try
             {
                 editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
-                UserSettings.RememberWindowSize(editor, UserSettings.EditorSize);
+                UserSettings.RememberWindowSize(editor, UserSettings.EditorSize, constrainToPrimary: false);
                 editor.OpenImageRequested += async () =>
                 {
                     if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)
@@ -319,14 +319,8 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
             throw new McpException("Choose a preview dimension from 1 to 4096 pixels.");
     }
 
-    private static BitmapSource Render(CaptureFile capture, bool original)
-    {
-        var image = Images.Read(capture.OriginalPath);
-        if (original)
-            return image;
-        var edits = CaptureStore.LoadEdits(capture);
-        return Images.Compose(Images.Crop(image, edits.Crop), edits.Annotations);
-    }
+    private static BitmapSource Render(CaptureFile capture, bool original) =>
+        original ? Images.Read(capture.OriginalPath) : Images.ReadRendered(capture);
 
     private static CallToolResult DescribeImage(CaptureFile capture, BitmapSource image, SavedCaptureEdits document,
         bool includePreview, int maxDimension, bool original = false, PixelRect? captureBounds = null,

@@ -34,6 +34,12 @@ internal static class Images
         return store.SaveCapture(stream => SavePng(image, stream));
     }
 
+    internal static BitmapSource ReadRendered(CaptureFile capture)
+    {
+        var edits = CaptureStore.LoadEdits(capture);
+        return Compose(Crop(Read(capture.OriginalPath), edits.Crop), edits.Annotations);
+    }
+
     internal static async Task<CaptureFile?> ImportFromDialogAsync(Window owner, CaptureStore store)
     {
         var dialog = new OpenFileDialog

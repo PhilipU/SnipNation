@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:editor="clr-namespace:SnipNation.Editor"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="SnipNation" Width="385" Height="284" MinWidth="325" MinHeight="170" Left="0" Top="0"
+        Title="SnipNation" Width="385" Height="328" MinWidth="325" MinHeight="170" Left="0" Top="0"
         Background="{DynamicResource PaneBrush}" WindowStyle="None"
         ResizeMode="CanResize" ShowInTaskbar="False" Topmost="True"
         FontFamily="{StaticResource BrandFont}" FontSize="13" Foreground="{DynamicResource InkBrush}"
@@ -55,7 +55,9 @@
             <ListBox x:Name="PreviewList" Grid.Row="1" Background="Transparent" BorderThickness="0"
                      Padding="0" AutomationProperties.Name="Recent screenshots"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     MouseDoubleClick="PreviewDoubleClick" PreviewMouseRightButtonDown="PreviewRightClick">
+                     MouseDoubleClick="PreviewDoubleClick" PreviewMouseRightButtonDown="PreviewRightClick"
+                     PreviewMouseWheel="ZoomThumbnails" PreviewMouseLeftButtonDown="BeginThumbnailDrag"
+                     PreviewMouseMove="MoveThumbnailDrag">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel />
@@ -69,8 +71,9 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="104" Height="68" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
-                                BorderThickness="1" CornerRadius="4" ToolTip="{Binding Label}">
+                        <Border Width="144" Height="94" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                                BorderThickness="1" CornerRadius="4" ToolTip="{Binding Label}"
+                                LayoutTransform="{Binding ThumbnailScale, RelativeSource={RelativeSource AncestorType=Window}}">
                             <Image Source="{Binding Preview}" Stretch="Uniform" Margin="3"
                                    RenderOptions.BitmapScalingMode="HighQuality" />
                         </Border>
@@ -112,7 +115,8 @@
                         </Button.ContentTemplate>
                     </Button>
                     <Button x:Name="CheckUpdatesButton" Style="{StaticResource GalleryIconButton}" DockPanel.Dock="Right" Margin="7,0,0,0"
-                            Content="{editor:SvgIcon refresh}" ToolTip="Check for updates" AutomationProperties.Name="Check for updates" Click="CheckUpdatesClicked" />
+                            Content="{editor:SvgIcon refresh}" ToolTip="Check for updates" AutomationProperties.Name="Check for updates"
+                            ToolTipService.ShowOnDisabled="True" Click="CheckUpdatesClicked" />
                     <TextBlock x:Name="UpdateStatus" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
                                TextWrapping="Wrap" TextAlignment="Right"
                                Foreground="{DynamicResource MutedInkBrush}" AutomationProperties.LiveSetting="Polite" />

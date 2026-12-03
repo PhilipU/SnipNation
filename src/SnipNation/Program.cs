@@ -15,10 +15,12 @@ internal static class Program
 
         using var instance = new Mutex(false, @"Local\SnipNation", out var primary);
         var locator = VelopackLocator.CreateDefaultForPlatform();
+        UpdateService? updates = null;
         if (primary && args.Length == 0)
         {
             var preferences = UserSettings.LoadPreferences();
-            if (new UpdateService(locator, preferences.UpdateChannel, preferences.AutomaticUpdates).ApplyPreparedUpdateOnLaunch())
+            updates = new UpdateService(locator, preferences.UpdateChannel, preferences.AutomaticUpdates);
+            if (updates.ApplyPreparedUpdateOnLaunch())
                 return 0;
         }
 
@@ -42,7 +44,7 @@ internal static class Program
             return 0;
 
         NativeMethods.SetCurrentProcessExplicitAppUserModelID("SnipNation");
-        var app = new App();
+        var app = new App { StartupUpdates = updates };
         app.InitializeComponent();
         return app.Run();
     }

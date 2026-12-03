@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -534,10 +535,120 @@ public partial class ScreenshotApp
         if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
             !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready")
             throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
+        gallery.SetUpdateState(UpdateState.Blocked);
+        if (update.IsEnabled || status.Text != $"{running}\nAutomatic updates blocked" ||
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("warning")))
+            throw new InvalidOperationException("The gallery did not warn that Windows blocked automatic updates.");
         gallery.SetUpdateState(UpdateState.UpToDate);
         if (status.Text != $"{running}\nUp to date")
             throw new InvalidOperationException("The gallery kept showing an unavailable update.");
         list.SelectedIndex = -1;
+
+        list.UpdateLayout();
+        var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var initialWidth = tile.ActualWidth;
+        if (initialWidth <= 115 || ResizeTile(120) <= initialWidth || Math.Abs(ResizeTile(-120) - initialWidth) > 1)
+            throw new InvalidOperationException("The gallery did not show larger thumbnails and resize them with the mouse wheel.");
+
+        double ResizeTile(int delta)
+        {
+            tile.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+            {
+                RoutedEvent = Mouse.PreviewMouseWheelEvent
+            });
+            list.UpdateLayout();
+            return tile.ActualWidth;
+        }
+    }
+
+    private static async Task VerifyGalleryDrop(CaptureFile capture, string folder)
+    {
+        var gallery = new GalleryWindow();
+        gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
+        var dropTarget = new Border { Background = Brushes.White, AllowDrop = true };
+        var workArea = SystemParameters.WorkArea;
+        var target = new Window
+        {
+            Content = dropTarget, Width = 240, Height = 140, Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = workArea.Left + 12, Top = workArea.Top + 12
+        };
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var destination = Path.Combine(folder, "Gallery drop.png");
+        string? source = null;
+        gallery.DragCompleted += () => finished.TrySetResult();
+        dropTarget.DragEnter += SetDropEffect;
+        dropTarget.DragOver += SetDropEffect;
+        void SetDropEffect(object sender, DragEventArgs e)
+        {
+            var acceptsDrop = e.Data.GetDataPresent(DataFormats.FileDrop) && e.AllowedEffects == DragDropEffects.Copy;
+            e.Effects = acceptsDrop ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+            if (acceptsDrop)
+                entered.TrySetResult();
+        }
+        dropTarget.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && Path.GetExtension(files[0]) == ".png")
+            {
+                source = files[0];
+                File.Copy(source, destination);
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+            }
+        };
+
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
+        ShowForScreenshot(target, activate: true);
+        try
+        {
+            gallery.Present(activate: true, new WindowInteropHelper(target).Handle);
+            gallery.UpdateLayout();
+            var list = (ListBox)gallery.FindName("PreviewList");
+            var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var pressed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            list.PreviewMouseLeftButtonDown += (_, _) => pressed.TrySetResult();
+            await MoveMouse(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
+            mouse_event(0x0002, 0, 0, 0, 0);
+            await pressed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var end = dropTarget.PointToScreen(new Point(dropTarget.ActualWidth / 2, dropTarget.ActualHeight / 2));
+            await Task.Run(async () =>
+            {
+                try
+                {
+                    if (!SetCursorPos((int)Math.Round(end.X), (int)Math.Round(end.Y)))
+                        throw new InvalidOperationException("Could not move the screenshot to the drop target.");
+                    await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                }
+                finally
+                {
+                    mouse_event(0x0004, 0, 0, 0, 0);
+                }
+            });
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            if (source is null || File.Exists(source) || gallery.IsVisible || !File.Exists(destination))
+                throw new InvalidOperationException("The gallery did not copy a single PNG and clean up its temporary file.");
+
+            var original = Images.Read(capture.OriginalPath);
+            var edits = CaptureStore.LoadEdits(capture);
+            var cropped = Images.Crop(original, edits.Crop);
+            var png = Images.Read(destination);
+            var sample = new Int32Rect(50, 115, 1, 1);
+            if (png.PixelWidth != cropped.PixelWidth || png.PixelHeight != cropped.PixelHeight ||
+                ReadPixel(png, sample).SequenceEqual(ReadPixel(cropped, sample)) ||
+                !ReadPixel(png, sample).SequenceEqual(ReadPixel(Images.Compose(cropped, edits.Annotations), sample)))
+                throw new InvalidOperationException("The dropped PNG did not include the saved crop and annotations.");
+        }
+        finally
+        {
+            mouse_event(0x0004, 0, 0, 0, 0);
+            gallery.CloseForExit();
+            target.Close();
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified Windows file drag-and-drop of one rendered PNG with the saved crop and annotations.");
     }
 
     private static async Task VerifyGalleryDismissal(CaptureFile capture)
