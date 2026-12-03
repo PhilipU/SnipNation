@@ -92,8 +92,10 @@ public partial class ScreenshotApp
             throw new InvalidOperationException("The editor did not route Open image.");
 
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
-        editor.Activate();
-        surface.Focus();
+        var focusPoint = new Point(24, 24);
+        await DragLeftMouse(surface, focusPoint, focusPoint);
+        if (!editor.IsActive || !surface.IsKeyboardFocused)
+            throw new InvalidOperationException("The editor image did not receive keyboard focus after a click.");
         var zoom = (TextBlock)editor.FindName("ZoomText");
         var original = zoom.Text;
         await PressZoom(0x6B);
@@ -188,8 +190,12 @@ public partial class ScreenshotApp
         {
             var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var expected = KeyInterop.KeyFromVirtualKey(key);
+            var lastKey = Key.None;
+            var modifiers = ModifierKeys.None;
             KeyEventHandler onKey = (_, args) =>
             {
+                lastKey = args.Key;
+                modifiers = Keyboard.Modifiers;
                 if (args.Key == expected && args.Handled)
                     received.TrySetResult();
             };
@@ -201,6 +207,12 @@ public partial class ScreenshotApp
                     keybd_event(0x10, 0, 0, 0);
                 keybd_event(key, 0, 0, 0);
                 await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException error)
+            {
+                throw new InvalidOperationException($"The editor did not handle {expected} for zoom. " +
+                    $"Last key was {lastKey} with {modifiers}. Editor active: {editor.IsActive}. " +
+                    $"Image focused: {surface.IsKeyboardFocused}.", error);
             }
             finally
             {
