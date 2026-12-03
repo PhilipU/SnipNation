@@ -104,6 +104,18 @@ internal sealed class ToolPresets(string directory)
             new(Cyan, 32, Bold: true, Font: AnnotationFont.Serif),
             new(Pink, 32, Bold: true, Font: AnnotationFont.Monospace)
         ],
+        [AnnotationKind.SpeechBubble] =
+        [
+            new(Green, 24, Bold: true), new(Blue, 20, Font: AnnotationFont.Serif),
+            new(Red, 20, Font: AnnotationFont.Monospace), new(Yellow, 24, Bold: true),
+            new(Orange, 24, Font: AnnotationFont.Serif), new(Purple, 22, Font: AnnotationFont.Monospace),
+            new(Cyan, 26, Bold: true), new(Pink, 22, Font: AnnotationFont.Serif)
+        ],
+        [AnnotationKind.Eraser] =
+        [
+            new(Black, 4), new(Black, 6), new(Black, 24), new(Black, 32),
+            new(Black, 40), new(Black, 48), new(Black, 64), new(Black, 80)
+        ],
         [AnnotationKind.Frame] =
         [
             new(Green, 8),
@@ -159,6 +171,8 @@ internal sealed class ToolPresets(string directory)
             return kind switch
             {
                 AnnotationKind.Highlight => Highlight(color),
+                AnnotationKind.SpeechBubble => new(color, 20),
+                AnnotationKind.Eraser => new(Black, 8 + 4 * position),
                 AnnotationKind.Text or AnnotationKind.Number => new(color, 28),
                 _ => new(color, 4)
             };
@@ -168,6 +182,8 @@ internal sealed class ToolPresets(string directory)
         {
             if (_store.Load(kind, index) is { } saved)
             {
+                if (kind == AnnotationKind.Eraser)
+                    return saved with { Argb = Black, Pattern = StrokePattern.Solid };
                 if (kind != AnnotationKind.Obscure)
                     return saved;
                 if (saved.Filter != ObscureFilter.Cover)
@@ -245,15 +261,19 @@ internal sealed class ToolPresets(string directory)
                 $"{ArrowShapeLabel(style.Arrowhead)}, {size}, {style.Pattern}",
             AnnotationKind.Arrow => $"{ArrowShapeLabel(style.Arrowhead)}, {size}",
             AnnotationKind.Highlight => OpacityLabel((byte)(style.Argb >> 24)),
-            AnnotationKind.Text => $"{FontLabel(style.Font)}, {size}, {(style.Bold ? "Bold" : "Regular")}" +
+            AnnotationKind.Text or AnnotationKind.SpeechBubble => $"{FontLabel(style.Font)}, {size}, {(style.Bold ? "Bold" : "Regular")}" +
                 (style.Outline ? ", Outlined" : ""),
             AnnotationKind.Frame => $"{FrameShapeLabel(style.Frame)}, {size}, {style.Pattern}",
             AnnotationKind.Number => $"{NumberShapeLabel(style.Marker)}, {size}, {ConnectorLabel(style.Connector)}",
             AnnotationKind.Obscure => FilterLabel(style.Filter),
             _ => $"{size}, {style.Pattern}"
         };
-        var description = kind == AnnotationKind.Obscure
-            ? $"{details}, {size}" : $"{color}, {details}";
+        var description = kind switch
+        {
+            AnnotationKind.Obscure => $"{details}, {size}",
+            AnnotationKind.Eraser => $"Background color, {size}",
+            _ => $"{color}, {details}"
+        };
         return $"Preset {AnnotationPresetStore.PositionOf(index) + 1}, {description}";
     }
 

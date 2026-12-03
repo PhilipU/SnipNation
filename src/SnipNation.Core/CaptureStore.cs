@@ -210,6 +210,7 @@ public sealed class CaptureStore(string root)
         if (annotation is null || annotation.Points is null || annotation.Text is null ||
             !annotation.Style.IsValidFor(annotation.Kind) || annotation.PresetIndex is < 0 or >= AnnotationPresetStore.SlotCount ||
             (annotation.Image is not null && annotation.Kind != AnnotationKind.Image) ||
+            (annotation.TextWidth is { } width && (annotation.Kind != AnnotationKind.Text || !(width is >= 1 and <= int.MaxValue))) ||
             annotation.Transform is { IsValid: false } ||
             annotation.Points.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)))
             return false;
@@ -218,9 +219,11 @@ public sealed class CaptureStore(string root)
         {
             AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Highlight or AnnotationKind.Frame or AnnotationKind.Obscure =>
                 annotation.Points.Length == 2,
-            AnnotationKind.Freehand => annotation.Points.Length >= 2,
+            AnnotationKind.Freehand or AnnotationKind.Eraser => annotation.Points.Length >= 2,
             AnnotationKind.Text => annotation.Points.Length == 1,
             AnnotationKind.Control => annotation.Points is [var a, var b] &&
+                Math.Abs(b.X - a.X) is >= 1 and <= int.MaxValue && Math.Abs(b.Y - a.Y) is >= 1 and <= int.MaxValue,
+            AnnotationKind.SpeechBubble => annotation.Points is [var a, var b, _] &&
                 Math.Abs(b.X - a.X) is >= 1 and <= int.MaxValue && Math.Abs(b.Y - a.Y) is >= 1 and <= int.MaxValue,
             AnnotationKind.Number => (annotation.Points.Length is 1 or 2) && annotation.Number > 0,
             AnnotationKind.Image => annotation.Points is [var center] && annotation.PresetIndex is null &&

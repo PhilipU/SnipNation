@@ -86,6 +86,10 @@
                                      Content="{editor:SvgIcon number}" ToolTip="Numbering" />
                         <RadioButton x:Name="ObscureTool" GroupName="Tool" Tag="Obscure" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon obscure}" ToolTip="Obscure" />
+                        <RadioButton x:Name="SpeechBubbleTool" GroupName="Tool" Tag="SpeechBubble" Checked="ToolChecked" Click="ToolClicked"
+                                     Content="{editor:SvgIcon speechbubble}" ToolTip="Speech bubble" AutomationProperties.Name="Speech bubble" />
+                        <RadioButton x:Name="EraserTool" GroupName="Tool" Tag="Eraser" Checked="ToolChecked" Click="ToolClicked"
+                                     Content="{editor:SvgIcon eraser}" ToolTip="Eraser" AutomationProperties.Name="Eraser" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>

@@ -18,6 +18,12 @@
   <symbol id="text" viewBox="0 0 24 24">
     <path d="M5 8 V5 H19 V8 M12 5 V20 M8 20 H16"/>
   </symbol>
+  <symbol id="speechbubble" viewBox="0 0 24 24">
+    <path d="M5 4 H19 Q21 4 21 6 V15 Q21 17 19 17 H10 L5 21 V17 Q3 17 3 15 V6 Q3 4 5 4 Z M7 9 H17 M7 13 H14"/>
+  </symbol>
+  <symbol id="eraser" viewBox="0 0 24 24">
+    <path d="M3 13 L12 4 Q13 3 14 4 L21 11 Q22 12 21 13 L14 20 H9 L3 14 Q2 13 3 13 Z M8 8 L17 17 M13 20 H22"/>
+  </symbol>
   <symbol id="control" viewBox="0 0 24 24">
     <path d="M3 4 H21 V20 H3 Z M3 8 H21 M6 6 H7 M7 12 H11 V16 H7 Z M14 12 H18 M14 16 H18"/>
   </symbol>

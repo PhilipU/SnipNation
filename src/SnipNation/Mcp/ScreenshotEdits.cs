@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Windows.Media.Imaging;
 using ModelContextProtocol;
 using SnipNation.Core;
 using SnipNation.Editor;
@@ -105,14 +106,15 @@ internal sealed record StylePatch(
 
 internal sealed record AnnotationPatch(
     [property: Description("Required for add. Keep the existing kind for update.")] AnnotationKind? Kind = null,
-    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, controls, and obscure regions, two or more for freehand, one for text, and a marker plus an optional target for numbering.")]
+    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, controls, and obscure regions, two or more for freehand and eraser, one for text, a marker plus an optional target for numbering, and two body corners plus a tail tip for speech bubbles.")]
     ImagePoint[]? Points = null,
     [property: Description("Preset number from 1 to 12. Defaults to 1 for an added annotation.")] int? Preset = null,
     StylePatch? Style = null,
-    [property: Description("Text annotation or control label. Use separate lines for list items, tab labels, or a dialog title and body.")] string? Text = null,
+    [property: Description("Text, speech bubble, or control label. Use separate lines for list items, tab labels, or a dialog title and body.")] string? Text = null,
     [property: Description("Optional positive step number. The next number is automatic on add.")] int? Number = null,
     [property: Description("Optional affine transform. x' = m11*x + m21*y + x offset; y' = m12*x + m22*y + y offset.")]
-    AnnotationTransform? Transform = null);
+    AnnotationTransform? Transform = null,
+    [property: Description("Wrapping width for text in image pixels. Use zero for unwrapped text.")] double? TextWidth = null);
 
 internal sealed record ScreenshotEdit(
     EditAction Action,
@@ -122,7 +124,7 @@ internal sealed record ScreenshotEdit(
 
 internal static class ScreenshotEdits
 {
-    internal static CaptureEdits Apply(CaptureEdits edits, ScreenshotEdit[] operations, int width, int height, ToolPresets presets)
+    internal static CaptureEdits Apply(CaptureEdits edits, ScreenshotEdit[] operations, BitmapSource original, ToolPresets presets)
     {
         if (operations is not { Length: > 0 })
             throw new McpException("Provide at least one edit.");
@@ -132,12 +134,14 @@ internal static class ScreenshotEdits
             if (operation is null)
                 throw new McpException("Each edit must specify an action.");
 
-            var currentWidth = edits.Crop?.Width ?? width;
-            var currentHeight = edits.Crop?.Height ?? height;
+            var currentWidth = edits.Crop?.Width ?? original.PixelWidth;
+            var currentHeight = edits.Crop?.Height ?? original.PixelHeight;
             switch (operation)
             {
                 case { Action: EditAction.Add, Index: null, Annotation: { } patch, Region: null }:
-                    edits = edits.Add(BuildAnnotation(patch, null, edits.NextNumber, currentWidth, currentHeight, presets));
+                    var background = patch.Kind == AnnotationKind.Eraser
+                        ? Images.DominantBackground(Images.Crop(original, edits.Crop)) : (uint?)null;
+                    edits = edits.Add(BuildAnnotation(patch, null, edits.NextNumber, currentWidth, currentHeight, presets, background));
                     break;
                 case { Action: EditAction.Update, Index: { } index, Annotation: { } patch, Region: null }:
                     var position = CheckedIndex(index, edits.Annotations.Length);
@@ -178,13 +182,15 @@ internal static class ScreenshotEdits
     }
 
     private static Annotation BuildAnnotation(AnnotationPatch patch, Annotation? previous, int nextNumber,
-        int width, int height, ToolPresets presets)
+        int width, int height, ToolPresets presets, uint? background = null)
     {
         var kind = patch.Kind ?? previous?.Kind ?? throw new McpException("Choose an annotation kind.");
         if (previous is not null && kind != previous.Kind)
             throw new McpException("To change an annotation kind, remove it and add a new one.");
         if (kind == AnnotationKind.Image && (previous?.Image is null || patch.Preset is not null))
             throw new McpException("Paste images in the editor. Pasted images do not use presets.");
+        if (patch.TextWidth.HasValue && kind != AnnotationKind.Text)
+            throw new McpException("Wrapping width applies to text annotations.");
 
         if (patch.Points is { } supplied && supplied.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
             point.X < 0 || point.Y < 0 || point.X > width || point.Y > height))
@@ -195,15 +201,18 @@ internal static class ScreenshotEdits
         var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? defaultPreset : previous.PresetIndex;
         var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? defaultPreset);
         style = patch.Style?.Apply(style, kind) ?? style;
+        if (kind == AnnotationKind.Eraser)
+            style = style with { Argb = background ?? previous!.Argb, Pattern = StrokePattern.Solid };
         var text = patch.Text ?? previous?.Text ?? (style.Control is { } control ? AnnotationGraphics.ControlDefaults(control.Shape).Text : "");
         var number = kind == AnnotationKind.Number ? patch.Number ?? previous?.Number ?? nextNumber : 0;
-        if (kind == AnnotationKind.Text && string.IsNullOrWhiteSpace(text))
+        if (kind is AnnotationKind.Text or AnnotationKind.SpeechBubble && string.IsNullOrWhiteSpace(text))
             throw new McpException("Provide text for the text annotation.");
 
         var result = style.CreateAnnotation(kind, points, preset, text, number) with
         {
             Image = previous?.Image,
-            Transform = patch.Transform ?? previous?.Transform
+            Transform = patch.Transform ?? previous?.Transform,
+            TextWidth = patch.TextWidth == 0 ? null : patch.TextWidth ?? previous?.TextWidth
         };
         if (!CaptureStore.IsValidAnnotation(result))
             throw new McpException("Check the annotation points, style, step number, and transform for the chosen kind.");

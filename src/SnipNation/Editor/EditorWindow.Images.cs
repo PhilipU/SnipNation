@@ -31,7 +31,7 @@ public partial class EditorWindow
             ElementHandle.Rotate => Cursors.Hand,
             ElementHandle.TopLeft or ElementHandle.BottomRight => Cursors.SizeNWSE,
             ElementHandle.TopRight or ElementHandle.BottomLeft => Cursors.SizeNESW,
-            ElementHandle.Start or ElementHandle.End => Cursors.SizeAll,
+            ElementHandle.Start or ElementHandle.End or ElementHandle.Connector => Cursors.SizeAll,
             _ => _tool is null && AnnotationGraphics.HitTest(annotation, point, 5 / _scale.ScaleX)
                 ? Cursors.SizeAll : ToolCursor
         };

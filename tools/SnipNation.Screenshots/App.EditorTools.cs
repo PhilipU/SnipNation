@@ -238,25 +238,29 @@ public partial class ScreenshotApp
         ShowForScreenshot(editor, activate: true);
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
         var highlight = (RadioButton)editor.FindName("HighlightTool");
+        var select = (RadioButton)editor.FindName("SelectTool");
         var lineMiddle = new Point(150, 100);
         var lineOnly = new Point(110, 100);
         highlight.IsChecked = true;
 
         await ClickCanvas(surface, lineMiddle);
+        if (select.IsChecked != true)
+            throw new InvalidOperationException("Clicking an existing element did not activate Select.");
         await PressDelete();
         if (SaveAnnotations().Length != 0)
             throw new InvalidOperationException("Clicking an existing element with Highlight active did not select it.");
         Click(editor, "UndoButton");
 
+        highlight.IsChecked = true;
         await DragCanvas(lineMiddle, new Point(240, 150));
         if (SaveAnnotations() is not [{ Kind: AnnotationKind.Line }, { Kind: AnnotationKind.Highlight }])
             throw new InvalidOperationException("Dragging from an existing element did not draw a highlight.");
 
         var menu = surface.ContextMenu;
         await ClickCanvas(surface, lineOnly, right: true);
-        if (!menu.IsOpen || highlight.IsChecked != true ||
+        if (!menu.IsOpen || select.IsChecked != true ||
             menu.Items[2] is not MenuItem { Header: "Remove", Icon: not null } remove)
-            throw new InvalidOperationException("The element context menu did not offer Remove with Highlight active.");
+            throw new InvalidOperationException("The element context menu did not offer Remove after switching to Select.");
         await PressDelete();
         if (menu.IsOpen || SaveAnnotations() is not [{ Kind: AnnotationKind.Highlight }])
             throw new InvalidOperationException("Delete did not remove the selection while the context menu was open.");
@@ -538,7 +542,7 @@ public partial class ScreenshotApp
         gallery.CaptureRequested += () => captureRequested = true;
         gallery.EditRequested += capture => selected = capture;
         list.SelectedIndex = list.Items.Count - 1;
-        ((MenuItem)list.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ((MenuItem)((ContextMenu)gallery.FindResource("ScreenshotMenu")).Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(gallery, "SettingsButton");
         Click(gallery, "OpenImageButton");
         Click(gallery, "CheckUpdatesButton");
@@ -578,19 +582,14 @@ public partial class ScreenshotApp
         list.UpdateLayout();
         var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
         var initialWidth = tile.ActualWidth;
-        if (initialWidth <= 115 || ResizeTile(120) <= initialWidth || Math.Abs(ResizeTile(-120) - initialWidth) > 1)
-            throw new InvalidOperationException("The gallery did not show larger thumbnails and resize them with the mouse wheel.");
-        list.ScrollIntoView(list.Items[^1]);
-
-        double ResizeTile(int delta)
+        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
         {
-            tile.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
-            {
-                RoutedEvent = Mouse.PreviewMouseWheelEvent
-            });
-            list.UpdateLayout();
-            return tile.ActualWidth;
-        }
+            RoutedEvent = Mouse.PreviewMouseWheelEvent
+        };
+        tile.RaiseEvent(wheel);
+        if (initialWidth <= 115 || wheel.Handled || tile.ActualWidth != initialWidth)
+            throw new InvalidOperationException("The gallery intercepted the mouse wheel without Ctrl.");
+        list.ScrollIntoView(list.Items[^1]);
     }
 
     private static async Task VerifyGalleryDrop(CaptureFile capture, string folder)
@@ -703,8 +702,9 @@ public partial class ScreenshotApp
         {
             gallery.Present(activate: true, targetHandle);
             var list = (ListBox)gallery.FindName("PreviewList");
+            await VerifyGalleryControls(gallery, list);
             list.SelectedIndex = 0;
-            var menu = list.ContextMenu;
+            var menu = (ContextMenu)gallery.FindResource("ScreenshotMenu");
             menu.PlacementTarget = list;
             menu.Placement = PlacementMode.Center;
             menu.IsOpen = true;
@@ -810,6 +810,60 @@ public partial class ScreenshotApp
                 SetCursorPos(cursor.X, cursor.Y);
         }
         Console.WriteLine("Verified gallery dismissal on focus loss and outside clicks, and that the context menu remains usable.");
+    }
+
+    private static async Task VerifyGalleryControls(GalleryWindow gallery, ListBox list)
+    {
+        list.UpdateLayout();
+        var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var screenshotMenu = tile.ContextMenu;
+        var requested = false;
+        gallery.SettingsRequested += () => requested = true;
+        list.SelectedIndex = 0;
+        await ClickCanvas(list, new Point(list.ActualWidth / 2, list.ActualHeight - 18), right: true);
+        var settings = gallery.ContextMenu;
+        await WaitFor(() => settings.IsOpen, "The gallery did not open a menu for an empty area.");
+        if (settings.Items.Count != 1 || settings.Items[0] is not MenuItem { Header: "Settings" } entry)
+            throw new InvalidOperationException("The empty gallery area did not show a Settings-only menu.");
+        entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if (!requested)
+            throw new InvalidOperationException("The blank-area menu did not open Settings.");
+        settings.IsOpen = false;
+
+        await ClickCanvas(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2), right: true);
+        await WaitFor(() => screenshotMenu.IsOpen, "The gallery did not restore the screenshot menu on a thumbnail.");
+        if (list.SelectedIndex != 0)
+            throw new InvalidOperationException("The screenshot menu did not select its thumbnail.");
+        screenshotMenu.IsOpen = false;
+        tile.Focus();
+        try
+        {
+            keybd_event(0x11, 0, 0, 0);
+            await WaitFor(() => Keyboard.Modifiers.HasFlag(ModifierKeys.Control), "The gallery did not receive Ctrl.");
+            var width = tile.ActualWidth;
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
+                { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+            tile.RaiseEvent(wheel);
+            list.UpdateLayout();
+            if (!wheel.Handled || tile.ActualWidth <= width)
+                throw new InvalidOperationException("Ctrl and mouse wheel did not enlarge the gallery thumbnails.");
+        }
+        finally
+        {
+            keybd_event(0x11, 0, 2, 0);
+            await WaitFor(() => !Keyboard.Modifiers.HasFlag(ModifierKeys.Control), "The gallery did not release Ctrl.");
+        }
+
+        static async Task WaitFor(Func<bool> ready, string error)
+        {
+            var deadline = Environment.TickCount64 + 3000;
+            while (!ready())
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException(error);
+                await Task.Delay(20);
+            }
+        }
     }
 
     private static async Task VerifyMonitorClicks()

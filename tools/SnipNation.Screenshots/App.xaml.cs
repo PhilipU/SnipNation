@@ -140,6 +140,7 @@ public partial class ScreenshotApp : Application
         await SaveStyleOptions(drawing, presets, output);
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
         await SaveWindowsControls(firstPage, store, presets, output, ci);
+        await SaveMarkup(firstPage, store, presets, output, ci);
         if (ci)
         {
             await VerifyDrawingGestures(firstPage, store, presets);
@@ -163,7 +164,9 @@ public partial class ScreenshotApp : Application
     {
         var editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), presets);
         ShowForScreenshot(editor, desktop);
-        ((RadioButton)editor.FindName($"{tool}Tool")).IsChecked = true;
+        var toolButton = (RadioButton)editor.FindName($"{tool}Tool");
+        toolButton.IsChecked = true;
+        toolButton.BringIntoView();
         SaveView(editor, output, file);
         if (desktop)
         {
@@ -363,9 +366,9 @@ public partial class ScreenshotApp : Application
         const string nextBeta = "1.2.5-beta.42";
         var previous = JsonSerializer.Deserialize<AppPreferences>("{}")!;
         var disabled = JsonSerializer.Deserialize<AppPreferences>(
-            JsonSerializer.Serialize(previous with { AutomaticUpdates = false, Theme = AppTheme.Light }))!;
-        if (!previous.AutomaticUpdates || disabled.AutomaticUpdates || previous.Theme != AppTheme.Dark ||
-            disabled.Theme != AppTheme.Light)
+            JsonSerializer.Serialize(previous with { AutomaticUpdates = false, Theme = AppTheme.Dark }))!;
+        if (!previous.AutomaticUpdates || disabled.AutomaticUpdates || previous.Theme != AppTheme.Light ||
+            disabled.Theme != AppTheme.Dark)
             throw new InvalidOperationException("Update and theme preferences did not migrate or round-trip.");
         WriteFeed("win", nextStable);
         WriteFeed("beta", nextBeta);
@@ -609,6 +612,8 @@ public partial class ScreenshotApp : Application
         foreach (var kind in kinds)
         {
             var tool = (RadioButton)editor.FindName($"{kind}Tool");
+            tool.BringIntoView();
+            editor.UpdateLayout();
             tool.IsChecked = true;
             tool.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             if (!panel.IsVisible || buttons.Children.Count != AnnotationPresetStore.SlotCount ||
@@ -633,11 +638,22 @@ public partial class ScreenshotApp : Application
                     !styles.Any(style => style is { Filter: ObscureFilter.Pixelate, Size: 3 }))
                     throw new InvalidOperationException("The Obscure presets did not offer all six filters and small pixel blocks.");
             }
+            else if (kind == AnnotationKind.Eraser)
+            {
+                var widths = buttons.Children.Cast<Button>().Select(button => presets.Get(kind, (int)button.Tag).Size);
+                if (widths.Distinct().Count() != AnnotationPresetStore.SlotCount)
+                    throw new InvalidOperationException("The Eraser presets did not offer twelve stroke widths.");
+            }
             else
             {
                 for (var position = 0; position < colors.Length; position++)
                 {
-                    var size = kind is AnnotationKind.Text or AnnotationKind.Number ? 28 : 4;
+                    var size = kind switch
+                    {
+                        AnnotationKind.Text or AnnotationKind.Number => 28,
+                        AnnotationKind.SpeechBubble => 20,
+                        _ => 4
+                    };
                     var color = kind == AnnotationKind.Highlight ? (colors[position] & 0x00FFFFFF) | 0x73000000 : colors[position];
                     var index = (int)((Button)buttons.Children[position]).Tag;
                     if (presets.Get(kind, index) != new AnnotationStyle(color, size) || AnnotationPresetStore.IsEditable(index))
@@ -655,6 +671,8 @@ public partial class ScreenshotApp : Application
                 AnnotationKind.Number => "presets-number.png",
                 AnnotationKind.Obscure => "presets-obscure.png",
                 AnnotationKind.Control => "presets-controls.png",
+                AnnotationKind.SpeechBubble => "presets-speech-bubble.png",
+                AnnotationKind.Eraser => "presets-eraser.png",
                 _ => null
             };
             if (file is not null)
@@ -665,6 +683,10 @@ public partial class ScreenshotApp : Application
                 throw new InvalidOperationException($"The {kind} preset picker stayed open after selection.");
             if (tool.Content is not Image { Source: not null } active || ReferenceEquals(firstIcon, active.Source))
                 throw new InvalidOperationException($"Changing the {kind} preset did not update its toolbar icon.");
+            if (kind == AnnotationKind.Highlight && (active.Source is not DrawingImage { Drawing: DrawingGroup highlight } ||
+                highlight.Children.OfType<DrawingGroup>().Single().Children.OfType<GeometryDrawing>().Single().Geometry !=
+                    SvgIconExtension.GetIcon("highlight")))
+                throw new InvalidOperationException("The active Highlighter preset did not keep its tool icon.");
             ((RadioButton)editor.FindName("SelectTool")).IsChecked = true;
             if (tool.Content is not Geometry)
                 throw new InvalidOperationException($"The inactive {kind} tool did not restore its default icon.");
@@ -683,6 +705,8 @@ public partial class ScreenshotApp : Application
         editor.Height = editor.MinHeight;
         editor.UpdateLayout();
         var arrow = (RadioButton)editor.FindName("ArrowTool");
+        arrow.BringIntoView();
+        editor.UpdateLayout();
         arrow.IsChecked = true;
         arrow.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         CheckPickerBounds();

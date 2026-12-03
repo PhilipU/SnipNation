@@ -138,8 +138,7 @@ public partial class EditorWindow
 
         ClosePresets();
         _surface.Focus();
-        _selected = index;
-        UpdateView();
+        SelectAnnotation(index);
     }
 
     private static MenuItem AnnotationMenuItem(string title, string icon)

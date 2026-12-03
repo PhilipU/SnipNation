@@ -13,6 +13,10 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
+        <ContextMenu x:Key="ScreenshotMenu">
+            <MenuItem Header="Edit" Click="EditClicked" />
+            <MenuItem Header="Copy" Click="CopyClicked" />
+        </ContextMenu>
         <Style x:Key="GalleryIconButton" TargetType="Button" BasedOn="{StaticResource EditorIconButton}">
             <Setter Property="Width" Value="31" />
             <Setter Property="Height" Value="30" />
@@ -28,6 +32,11 @@
             </Setter>
         </Style>
     </Window.Resources>
+    <Window.ContextMenu>
+        <ContextMenu>
+            <MenuItem Header="Settings" Click="SettingsClicked" />
+        </ContextMenu>
+    </Window.ContextMenu>
     <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="1" CornerRadius="12" Padding="12">
         <Grid>
@@ -66,6 +75,7 @@
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                         <Setter Property="Padding" Value="3" />
+                        <Setter Property="ContextMenu" Value="{StaticResource ScreenshotMenu}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
                     </Style>
                 </ListBox.ItemContainerStyle>
@@ -79,12 +89,6 @@
                         </Border>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
-                <ListBox.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Edit" Click="EditClicked" />
-                        <MenuItem Header="Copy" Click="CopyClicked" />
-                    </ContextMenu>
-                </ListBox.ContextMenu>
             </ListBox>
             <TextBlock Grid.Row="1" Text="No screenshots yet" VerticalAlignment="Center"
                        HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource MutedInkBrush}">
