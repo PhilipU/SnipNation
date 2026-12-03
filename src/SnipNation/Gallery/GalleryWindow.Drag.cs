@@ -35,8 +35,7 @@ public partial class GalleryWindow
         e.Handled = true;
         IsDragging = true;
         PreviewList.ReleaseMouseCapture();
-        _dismiss?.Abort();
-        _dismiss = null;
+        CancelDismissal();
         DirectoryInfo? temporary = null;
         try
         {

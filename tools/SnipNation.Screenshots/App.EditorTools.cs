@@ -723,9 +723,23 @@ public partial class ScreenshotApp
 
             menu.IsOpen = true;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            if (!gallery.IsActive || !menu.IsOpen || !target.Activate())
-                throw new InvalidOperationException("Could not switch focus away from the gallery with its context menu open.");
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var deactivated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            DependencyPropertyChangedEventHandler onDeactivated = (_, _) =>
+            {
+                if (!gallery.IsVisible)
+                    deactivated.TrySetResult();
+            };
+            gallery.IsVisibleChanged += onDeactivated;
+            try
+            {
+                if (!gallery.IsActive || !menu.IsOpen || !target.Activate())
+                    throw new InvalidOperationException("Could not switch focus away from the gallery with its context menu open.");
+                await deactivated.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            finally
+            {
+                gallery.IsVisibleChanged -= onDeactivated;
+            }
             if (gallery.IsVisible || menu.IsOpen)
                 throw new InvalidOperationException("Switching windows did not dismiss the gallery and its context menu.");
 
@@ -770,7 +784,8 @@ public partial class ScreenshotApp
                     await DragLeftMouse(button, point, point + new Vector(1, 0), beforeRelease: () =>
                     {
                         if (!gallery.IsVisible)
-                            throw new InvalidOperationException("The gallery hid before the outside click was released.");
+                            throw new InvalidOperationException($"The gallery hid before the outside click was released " +
+                                $"(initially active: {activate}, overlapping target: {overlap}).");
                     });
                     await Task.WhenAll(clicked.Task, dismissed.Task).WaitAsync(TimeSpan.FromSeconds(3));
                 }

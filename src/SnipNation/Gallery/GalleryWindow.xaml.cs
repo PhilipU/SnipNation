@@ -24,10 +24,11 @@ public partial class GalleryWindow : Window
     private readonly ObservableCollection<GalleryItem> _items = [];
     private readonly NativeMethods.HookCallback _mouse;
     private readonly string _runningVersion;
-    private DispatcherOperation? _dismiss;
+    private readonly DispatcherTimer _dismiss = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private nint _mouseHook;
     private int _insideButtonUp;
     private int _outsideButtonUp;
+    private bool _dismissOnOutsideClick;
     private bool _updateReady;
     private bool _closing;
 
@@ -41,6 +42,7 @@ public partial class GalleryWindow : Window
     {
         _runningVersion = runningVersion;
         _mouse = TrackOutsideClick;
+        _dismiss.Tick += DismissAfterRelease;
         InitializeComponent();
         PreviewList.ItemsSource = _items;
         IsVisibleChanged += (_, _) =>
@@ -74,7 +76,10 @@ public partial class GalleryWindow : Window
         if (!IsVisible)
             Show();
         if (fromTrayClick)
+        {
+            CancelDismissal();
             _insideButtonUp = LeftButtonUp;
+        }
         if (_mouseHook == 0)
             WatchOutsideClicks();
         ScrollToNewest();
@@ -189,8 +194,7 @@ public partial class GalleryWindow : Window
         }
         _insideButtonUp = 0;
         _outsideButtonUp = 0;
-        _dismiss?.Abort();
-        _dismiss = null;
+        CancelDismissal();
     }
 
     private nint TrackOutsideClick(int code, nint message, nint data)
@@ -207,6 +211,8 @@ public partial class GalleryWindow : Window
                     var outside = IsOutside(data);
                     _insideButtonUp = outside ? 0 : input + 1;
                     _outsideButtonUp = outside ? input + 1 : 0;
+                    if (!outside)
+                        CancelDismissal();
                     break;
                 case LeftButtonUp:
                 case 0x0205: // WM_RBUTTONUP
@@ -214,7 +220,10 @@ public partial class GalleryWindow : Window
                 case 0x020C: // WM_XBUTTONUP
                     var releasedOutsidePress = input == _outsideButtonUp;
                     if (input != _insideButtonUp && (IsOutside(data) || (releasedOutsidePress && !IsActive)))
-                        _dismiss ??= Dispatcher.InvokeAsync(Hide, DispatcherPriority.Background);
+                    {
+                        _dismissOnOutsideClick = true;
+                        _dismiss.Start();
+                    }
                     if (releasedOutsidePress)
                         _outsideButtonUp = 0;
                     _insideButtonUp = 0;
@@ -269,15 +278,30 @@ public partial class GalleryWindow : Window
     {
         base.OnDeactivated(e);
         if (IsVisible && !IsDragging)
+            _dismiss.Start();
+    }
+
+    private void DismissAfterRelease(object? sender, EventArgs e)
+    {
+        if (!IsVisible || IsDragging || (IsActive && !_dismissOnOutsideClick))
         {
-            _dismiss ??= Dispatcher.InvokeAsync(() =>
-            {
-                _dismiss = null;
-                // Let the outside window finish the click that activated it.
-                if (!IsActive && _outsideButtonUp == 0)
-                    Hide();
-            }, DispatcherPriority.Background);
+            CancelDismissal();
+            return;
         }
+
+        // Deactivation can arrive before the application's mouse state reflects the outside press.
+        if (NativeMethods.GetAsyncKeyState(0x01) < 0 || NativeMethods.GetAsyncKeyState(0x02) < 0 ||
+            NativeMethods.GetAsyncKeyState(0x04) < 0 || NativeMethods.GetAsyncKeyState(0x05) < 0 ||
+            NativeMethods.GetAsyncKeyState(0x06) < 0)
+            return;
+
+        Hide();
+    }
+
+    private void CancelDismissal()
+    {
+        _dismiss.Stop();
+        _dismissOnOutsideClick = false;
     }
 
     protected override void OnClosing(CancelEventArgs e)
