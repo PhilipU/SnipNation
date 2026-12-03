@@ -228,7 +228,10 @@ public partial class App : Application
                 _readyUpdate = package;
                 _restartUpdateItem.Available = true;
                 if (!_updates.AutomaticUpdates)
-                    ShowTrayStatus($"{channel} {package.Version} is ready. Choose Restart to update.");
+                {
+                    var releaseChannel = package.Version.IsPrerelease ? UpdateChannel.Beta : UpdateChannel.Stable;
+                    ShowTrayStatus($"{releaseChannel} {package.Version} is ready. Choose Restart to update.");
+                }
             }
             _gallery.SetUpdateState(_readyUpdate is null ? state : UpdateState.Available,
                 (_readyUpdate ?? package)?.Version.ToString());

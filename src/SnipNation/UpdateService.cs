@@ -60,12 +60,12 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     internal bool ApplyPreparedUpdateOnLaunch()
     {
         if (!AutomaticUpdates || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_RESTART")) ||
-            locator.CurrentlyInstalledVersion is not { } installed)
+            !IsInstalled)
             return false;
 
+        var channel = Channel;
         var package = locator.GetLocalPackages()
-            .Where(asset => IsForChannel(locator, asset, Channel) && asset.Version != installed &&
-                (asset.Version > installed || (Channel == UpdateChannel.Stable && locator.Channel == BetaFeed)))
+            .Where(asset => IsEligible(asset, channel))
             .MaxBy(asset => asset.Version);
         try
         {
@@ -96,13 +96,28 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             _checkRequested.Release();
     }
 
-    internal UpdateManager CreateManager(UpdateChannel channel, IUpdateSource? source = null) => new(
-        source ?? new GithubSource(Repository, accessToken: null, prerelease: channel == UpdateChannel.Beta),
-        new UpdateOptions
+    internal async Task<(UpdateManager Manager, UpdateInfo? Update)> FindUpdateAsync(UpdateChannel channel, IUpdateSource? source = null)
+    {
+        var releases = source ?? new GithubReleaseLookup(channel == UpdateChannel.Beta);
+        var stable = CheckFeedAsync(UpdateChannel.Stable);
+        if (channel == UpdateChannel.Stable)
+            return await stable;
+
+        var candidates = await Task.WhenAll(stable, CheckFeedAsync(UpdateChannel.Beta));
+        return candidates.MaxBy(candidate => candidate.Update?.TargetFullRelease.Version);
+
+        async Task<(UpdateManager Manager, UpdateInfo? Update)> CheckFeedAsync(UpdateChannel feed)
         {
-            ExplicitChannel = channel == UpdateChannel.Beta ? BetaFeed : StableFeed,
-            AllowVersionDowngrade = channel == UpdateChannel.Stable && locator.Channel == BetaFeed
-        }, locator);
+            var manager = new UpdateManager(releases, new UpdateOptions
+            {
+                ExplicitChannel = feed == UpdateChannel.Beta ? BetaFeed : StableFeed,
+                AllowVersionDowngrade = CanDowngrade(channel)
+            }, locator);
+            var update = await manager.CheckForUpdatesAsync();
+            return (manager, update is not null && IsForFeed(update.TargetFullRelease, feed) &&
+                IsEligible(update.TargetFullRelease, channel) ? update : null);
+        }
+    }
 
     internal async Task RunAsync(Action<UpdateChannel, UpdateState, VelopackAsset?> report, CancellationToken cancellationToken)
     {
@@ -133,9 +148,8 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
                 return;
             }
             report(channel, UpdateState.Checking, null);
-            var manager = CreateManager(channel);
-            var update = await manager.CheckForUpdatesAsync();
-            if (update is null || !IsForChannel(locator, update.TargetFullRelease, channel))
+            var (manager, update) = await FindUpdateAsync(channel);
+            if (update is null)
             {
                 report(channel, UpdateState.UpToDate, null);
                 return;
@@ -181,7 +195,7 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     private bool StartUpdater(VelopackAsset package)
     {
         var channel = Channel;
-        if (!CanInstallUpdates || !IsForChannel(locator, package, channel) || locator.PackagesDir is not { } directory ||
+        if (!CanInstallUpdates || !IsEligible(package, channel) || locator.PackagesDir is not { } directory ||
             string.IsNullOrEmpty(package.FileName) || Path.GetFileName(package.FileName) != package.FileName ||
             !File.Exists(Path.Combine(directory, package.FileName)) || !VerifyUpdater())
             return false;
@@ -189,13 +203,20 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
         if (channel == UpdateChannel.Stable)
         {
             // Earlier stable builds might auto-apply a newer beta left in their package cache.
-            foreach (var cached in locator.GetLocalPackages().Where(asset => IsForChannel(locator, asset, UpdateChannel.Beta)))
+            foreach (var cached in locator.GetLocalPackages().Where(asset => IsForFeed(asset, UpdateChannel.Beta)))
                 File.Delete(Path.Combine(directory, cached.FileName));
+        }
+        else if (locator.Channel == BetaFeed && !package.Version.IsPrerelease)
+        {
+            // The stable package changes the install channel, so remember an implicit Beta preference.
+            var preferences = UserSettings.LoadPreferences();
+            if (preferences.UpdateChannel is null && !UserSettings.SavePreferences(preferences with { UpdateChannel = channel }))
+                return false;
         }
 
         try
         {
-            CreateManager(channel).WaitExitThenApplyUpdates(package, silent: true);
+            new UpdateManager(locator: locator).WaitExitThenApplyUpdates(package, silent: true);
             return true;
         }
         catch (Win32Exception error) when (IsExecutionDenied(error))
@@ -268,9 +289,24 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
             !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
-    private static bool IsForChannel(IVelopackLocator locator, VelopackAsset package, UpdateChannel channel) =>
+    private bool CanDowngrade(UpdateChannel channel) => channel == UpdateChannel.Stable && locator.Channel == BetaFeed;
+
+    private bool IsEligible(VelopackAsset package, UpdateChannel channel) =>
+        (IsForFeed(package, UpdateChannel.Stable) || (channel == UpdateChannel.Beta && IsForFeed(package, UpdateChannel.Beta))) &&
+        locator.CurrentlyInstalledVersion is { } installed && package.Version != installed &&
+        (package.Version > installed || CanDowngrade(channel));
+
+    private bool IsForFeed(VelopackAsset package, UpdateChannel feed) =>
         package.PackageId == locator.AppId && package.Type == VelopackAssetType.Full &&
-        (channel == UpdateChannel.Beta
+        (feed == UpdateChannel.Beta
             ? package.Version.Release.StartsWith("beta.", StringComparison.Ordinal)
             : !package.Version.IsPrerelease);
+
+    private sealed class GithubReleaseLookup(bool includeBeta) : GithubSource(Repository, accessToken: null, prerelease: includeBeta)
+    {
+        private Task<GithubRelease[]>? _releases;
+
+        protected override Task<GithubRelease[]> GetReleases(bool includePrereleases) =>
+            _releases ??= base.GetReleases(includePrereleases);
+    }
 }

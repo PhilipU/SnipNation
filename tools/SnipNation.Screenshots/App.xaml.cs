@@ -364,6 +364,7 @@ public partial class ScreenshotApp : Application
         const string currentStable = "1.2.3";
         const string nextStable = "1.2.4";
         const string nextBeta = "1.2.5-beta.42";
+        const string newerStable = "1.2.5";
         var previous = JsonSerializer.Deserialize<AppPreferences>("{}")!;
         var disabled = JsonSerializer.Deserialize<AppPreferences>(
             JsonSerializer.Serialize(previous with { AutomaticUpdates = false, Theme = AppTheme.Dark }))!;
@@ -385,13 +386,13 @@ public partial class ScreenshotApp : Application
         VerifyAutomaticUpdateNotice(stableInstall);
         var updates = new UpdateService(stableInstall, preferred: null);
         var feeds = new SimpleFileSource(new DirectoryInfo(folder));
-        var stable = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
+        var (_, stable) = await updates.FindUpdateAsync(updates.Channel, feeds);
         if (updates.Channel != UpdateChannel.Stable || updates.RunningVersion != currentStable ||
             stable?.TargetFullRelease.Version.ToString() != nextStable)
             throw new InvalidOperationException("Stable did not select the release from its feed.");
 
         updates.SelectChannel(UpdateChannel.Beta);
-        var preview = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
+        var (_, preview) = await updates.FindUpdateAsync(updates.Channel, feeds);
         if (preview?.TargetFullRelease.Version.ToString() != nextBeta)
             throw new InvalidOperationException("Beta did not select the prerelease from its feed.");
 
@@ -400,9 +401,17 @@ public partial class ScreenshotApp : Application
         updates = new UpdateService(betaInstall, preferred: null);
         if (updates.Channel != UpdateChannel.Beta || updates.RunningVersion != nextBeta)
             throw new InvalidOperationException("The beta installer did not select its update channel.");
+        if ((await updates.FindUpdateAsync(updates.Channel, feeds)).Update is not null)
+            throw new InvalidOperationException("Beta offered an older stable release.");
+
+        WriteFeed("win", newerStable);
+        var (_, stableUpgrade) = await updates.FindUpdateAsync(updates.Channel, feeds);
+        if (stableUpgrade is not { IsDowngrade: false } || stableUpgrade.TargetFullRelease.Version.ToString() != newerStable)
+            throw new InvalidOperationException("Beta did not offer the final release of the installed beta version.");
+        WriteFeed("win", nextStable);
 
         updates.SelectChannel(UpdateChannel.Stable);
-        var rollback = await updates.CreateManager(updates.Channel, feeds).CheckForUpdatesAsync();
+        var (_, rollback) = await updates.FindUpdateAsync(updates.Channel, feeds);
         if (rollback is not { IsDowngrade: true } || rollback.TargetFullRelease.Version.ToString() != nextStable)
             throw new InvalidOperationException("Switching to Stable did not offer the latest stable package.");
 
@@ -430,6 +439,13 @@ public partial class ScreenshotApp : Application
 
             var stablePackage = rollback.TargetFullRelease;
             File.WriteAllBytes(Path.Combine(folder, stablePackage.FileName), []);
+            var oldStableInBeta = new RecordingUpdateLocator(nextBeta, folder, installed.FullName, "beta", stablePackage);
+            updates = new UpdateService(oldStableInBeta, preferred: UpdateChannel.Beta);
+            if (updates.ApplyPreparedUpdateOnLaunch() || await updates.ScheduleRestartAsync(stablePackage, CancellationToken.None) ||
+                oldStableInBeta.Started)
+                throw new InvalidOperationException("Beta applied an older stable release from disk.");
+
+            await VerifyStableUpdateInBeta(folder, installed.FullName, stableUpgrade.TargetFullRelease, beta);
             var stableReady = new RecordingUpdateLocator(nextBeta, folder, installed.FullName, "beta", stablePackage, beta);
             updates = new UpdateService(stableReady, UpdateChannel.Stable, disabled.AutomaticUpdates);
             if (updates.ApplyPreparedUpdateOnLaunch() || stableReady.Started ||
@@ -486,6 +502,36 @@ public partial class ScreenshotApp : Application
                 FileName = $"SnipNation-{version}{suffix}-full.nupkg"
             };
             File.WriteAllText(Path.Combine(folder, $"releases.{channel}.json"), JsonSerializer.Serialize(new { Assets = new[] { entry } }));
+        }
+    }
+
+    private static async Task VerifyStableUpdateInBeta(string folder, string installed, VelopackAsset stable, VelopackAsset beta)
+    {
+        const string preferencesName = "Preferences";
+        using var key = Registry.CurrentUser.CreateSubKey(@"Software\SnipNation");
+        var saved = key.GetValue(preferencesName);
+        var savedKind = saved is null ? RegistryValueKind.None : key.GetValueKind(preferencesName);
+        try
+        {
+            var preferences = new AppPreferences(folder, null, Theme: AppTheme.Dark);
+            if (!UserSettings.SavePreferences(preferences))
+                throw new InvalidOperationException("Could not set the test update preferences.");
+
+            File.WriteAllBytes(Path.Combine(folder, stable.FileName), []);
+            var locator = new RecordingUpdateLocator("1.2.4-beta.1", folder, installed, "beta", stable, beta);
+            var updates = new UpdateService(locator, preferred: null);
+            if (!updates.ApplyPreparedUpdateOnLaunch() || !await updates.ScheduleRestartAsync(stable, CancellationToken.None) ||
+                locator.Starts != 2 || !File.Exists(Path.Combine(folder, beta.FileName)))
+                throw new InvalidOperationException("Beta did not apply the newer stable package from both entry points.");
+            if (UserSettings.LoadPreferences() != (preferences with { UpdateChannel = UpdateChannel.Beta }))
+                throw new InvalidOperationException("Moving from Beta to a stable version did not preserve the Beta preference and other settings.");
+        }
+        finally
+        {
+            if (saved is null)
+                key.DeleteValue(preferencesName, throwOnMissingValue: false);
+            else
+                key.SetValue(preferencesName, saved, savedKind);
         }
     }
 

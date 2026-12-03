@@ -712,25 +712,11 @@ public partial class ScreenshotApp
         {
             gallery.Present(activate: true, targetHandle);
             var list = (ListBox)gallery.FindName("PreviewList");
-            await VerifyGalleryControls(gallery, list);
+            await VerifyGalleryControls(gallery, list, capture);
             list.SelectedIndex = 0;
             var menu = (ContextMenu)gallery.FindResource("ScreenshotMenu");
             menu.PlacementTarget = list;
             menu.Placement = PlacementMode.Center;
-            menu.IsOpen = true;
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            if (!gallery.IsActive || !menu.IsOpen)
-                throw new InvalidOperationException("Opening the gallery context menu dismissed the active gallery.");
-
-            var copied = false;
-            gallery.CopyRequested += selected => copied = selected == capture;
-            var copy = (MenuItem)menu.Items[1];
-            var copyPoint = new Point(copy.ActualWidth / 2, copy.ActualHeight / 2);
-            await DragLeftMouse(copy, copyPoint, copyPoint);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            if (!copied || !gallery.IsVisible)
-                throw new InvalidOperationException("Clicking Copy in the context menu did not work in the open gallery.");
-
             menu.IsOpen = true;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var deactivated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -822,7 +808,7 @@ public partial class ScreenshotApp
         Console.WriteLine("Verified gallery dismissal on focus loss and outside clicks, and that the context menu remains usable.");
     }
 
-    private static async Task VerifyGalleryControls(GalleryWindow gallery, ListBox list)
+    private static async Task VerifyGalleryControls(GalleryWindow gallery, ListBox list, CaptureFile capture)
     {
         list.UpdateLayout();
         var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
@@ -845,10 +831,37 @@ public partial class ScreenshotApp
         settings.IsOpen = false;
 
         await ClickCanvas(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2), right: true);
-        await WaitFor(() => screenshotMenu.IsOpen, "The gallery did not restore the screenshot menu on a thumbnail.");
-        if (list.SelectedIndex != 0)
-            throw new InvalidOperationException("The screenshot menu did not select its thumbnail.");
-        screenshotMenu.IsOpen = false;
+        var copy = (MenuItem)screenshotMenu.Items[1];
+        await WaitFor(() => screenshotMenu.IsOpen && copy.IsVisible && copy.ActualWidth > 0 && copy.ActualHeight > 0,
+            "The gallery did not show the screenshot menu on a thumbnail.");
+        if (list.SelectedIndex != 0 || !gallery.IsActive)
+            throw new InvalidOperationException("The screenshot menu did not select its thumbnail in the active gallery.");
+        var copied = false;
+        gallery.CopyRequested += selected => copied = selected == capture;
+        var copyCenter = new Point(copy.ActualWidth / 2, copy.ActualHeight / 2);
+        var copyScreen = copy.PointToScreen(copyCenter);
+        await MoveMouse(copy, copyCenter);
+        try
+        {
+            await WaitFor(() => copy.IsMouseOver && (Mouse.GetPosition(copy) - copyCenter).Length <= 2,
+                "The mouse did not reach Copy in the screenshot menu.");
+            await DragLeftMouse(copy, copyCenter, copyCenter);
+            await WaitFor(() => copied && !screenshotMenu.IsOpen,
+                "Clicking Copy in the screenshot menu did not copy the selected image.");
+        }
+        catch (InvalidOperationException error)
+        {
+            var popup = (PresentationSource.FromVisual(copy) as HwndSource)?.Handle;
+            var target = NativeMethods.TopLevelWindowAt(new NativeMethods.NativePoint
+                { X = (int)Math.Round(copyScreen.X), Y = (int)Math.Round(copyScreen.Y) });
+            var windowClass = new System.Text.StringBuilder(256);
+            NativeMethods.GetClassName(target, windowClass, windowClass.Capacity);
+            throw new InvalidOperationException($"{error.Message} At {copyScreen}, window {target} ({windowClass}), " +
+                $"menu window {popup}, menu open {screenshotMenu.IsOpen}, gallery active {gallery.IsActive}, " +
+                $"pointer over {Mouse.DirectlyOver?.GetType().Name}, copied {copied}.", error);
+        }
+        if (!gallery.IsVisible)
+            throw new InvalidOperationException("Clicking Copy in the screenshot menu dismissed the gallery.");
         tile.Focus();
         try
         {
