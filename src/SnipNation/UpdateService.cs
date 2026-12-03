@@ -209,14 +209,15 @@ internal sealed class UpdateService(IVelopackLocator locator, UpdateChannel? pre
     {
         lock (_probeLock)
         {
-            if (!CanInstallUpdates || locator.UpdateExePath is not { } updater)
+            if (!CanInstallUpdates || locator.UpdateExePath is not { } updater ||
+                Path.GetDirectoryName(updater) is not { } directory)
                 return false;
             if (_updaterVerified)
                 return true;
 
             try
             {
-                locator.Process.StartProcess(updater, ["--version"], Path.GetDirectoryName(updater), showWindow: false);
+                locator.Process.StartProcess(updater, ["--version"], directory, showWindow: false);
                 return _updaterVerified = true;
             }
             catch (Win32Exception error) when (IsExecutionDenied(error))
