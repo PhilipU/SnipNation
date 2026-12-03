@@ -838,8 +838,28 @@ public partial class ScreenshotApp
             throw new InvalidOperationException("The screenshot menu did not select its thumbnail in the active gallery.");
         var copied = false;
         gallery.CopyRequested += selected => copied = selected == capture;
-        await ClickCanvas(copy, new Point(copy.ActualWidth / 2, copy.ActualHeight / 2));
-        await WaitFor(() => copied && !screenshotMenu.IsOpen, "Clicking Copy in the screenshot menu did not copy the selected image.");
+        var copyCenter = new Point(copy.ActualWidth / 2, copy.ActualHeight / 2);
+        var copyScreen = copy.PointToScreen(copyCenter);
+        await MoveMouse(copy, copyCenter);
+        try
+        {
+            await WaitFor(() => copy.IsMouseOver && (Mouse.GetPosition(copy) - copyCenter).Length <= 2,
+                "The mouse did not reach Copy in the screenshot menu.");
+            await DragLeftMouse(copy, copyCenter, copyCenter);
+            await WaitFor(() => copied && !screenshotMenu.IsOpen,
+                "Clicking Copy in the screenshot menu did not copy the selected image.");
+        }
+        catch (InvalidOperationException error)
+        {
+            var popup = (PresentationSource.FromVisual(copy) as HwndSource)?.Handle;
+            var target = NativeMethods.TopLevelWindowAt(new NativeMethods.NativePoint
+                { X = (int)Math.Round(copyScreen.X), Y = (int)Math.Round(copyScreen.Y) });
+            var windowClass = new System.Text.StringBuilder(256);
+            NativeMethods.GetClassName(target, windowClass, windowClass.Capacity);
+            throw new InvalidOperationException($"{error.Message} At {copyScreen}, window {target} ({windowClass}), " +
+                $"menu window {popup}, menu open {screenshotMenu.IsOpen}, gallery active {gallery.IsActive}, " +
+                $"pointer over {Mouse.DirectlyOver?.GetType().Name}, copied {copied}.", error);
+        }
         if (!gallery.IsVisible)
             throw new InvalidOperationException("Clicking Copy in the screenshot menu dismissed the gallery.");
         tile.Focus();
