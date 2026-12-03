@@ -92,6 +92,7 @@ public partial class ScreenshotApp
             throw new InvalidOperationException("The editor did not route Open image.");
 
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        editor.Activate();
         surface.Focus();
         var zoom = (TextBlock)editor.FindName("ZoomText");
         var original = zoom.Text;
@@ -183,17 +184,32 @@ public partial class ScreenshotApp
             }
         }
 
-        static async Task PressZoom(byte key, bool shift = false)
+        async Task PressZoom(byte key, bool shift = false)
         {
-            keybd_event(0x11, 0, 0, 0);
-            if (shift)
-                keybd_event(0x10, 0, 0, 0);
-            keybd_event(key, 0, 0, 0);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            keybd_event(key, 0, 2, 0);
-            if (shift)
-                keybd_event(0x10, 0, 2, 0);
-            keybd_event(0x11, 0, 2, 0);
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var expected = KeyInterop.KeyFromVirtualKey(key);
+            KeyEventHandler onKey = (_, args) =>
+            {
+                if (args.Key == expected && args.Handled)
+                    received.TrySetResult();
+            };
+            editor.AddHandler(Keyboard.PreviewKeyDownEvent, onKey, handledEventsToo: true);
+            try
+            {
+                keybd_event(0x11, 0, 0, 0);
+                if (shift)
+                    keybd_event(0x10, 0, 0, 0);
+                keybd_event(key, 0, 0, 0);
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            finally
+            {
+                keybd_event(key, 0, 2, 0);
+                if (shift)
+                    keybd_event(0x10, 0, 2, 0);
+                keybd_event(0x11, 0, 2, 0);
+                editor.RemoveHandler(Keyboard.PreviewKeyDownEvent, onKey);
+            }
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
     }
