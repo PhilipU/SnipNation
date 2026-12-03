@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0 (2026-12-03)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+* feat: improve editor and automatic updates by @philipthamm in https://github.com/philipthamm/SnipNation/pull/46
+* fix: defer updates during MCP capture and editing by @philipthamm in https://github.com/philipthamm/SnipNation/pull/47
+* feat: add light theme and improve gallery by @philipthamm in https://github.com/philipthamm/SnipNation/pull/52
+* fix: dismiss gallery for outside window clicks by @philipthamm in https://github.com/philipthamm/SnipNation/pull/53
+* fix: show automatic update warning once by @philipthamm in https://github.com/philipthamm/SnipNation/pull/54
+* fix: dismiss gallery when focus leaves by @philipthamm in https://github.com/philipthamm/SnipNation/pull/56
+* fix: let outside clicks finish before hiding by @philipthamm in https://github.com/philipthamm/SnipNation/pull/57
+* feat: persist edit history and anchor wheel zoom by @philipthamm in https://github.com/philipthamm/SnipNation/pull/60
+* feat: improve gallery and editor workflow by @philipthamm in https://github.com/philipthamm/SnipNation/pull/65
+* fix: let outside clicks finish before hiding by @philipthamm in https://github.com/philipthamm/SnipNation/pull/66
+* feat: add editor tools and refine gallery controls by @philipthamm in https://github.com/philipthamm/SnipNation/pull/77
+* fix: extend zoom and add gallery folder action by @philipthamm in https://github.com/philipthamm/SnipNation/pull/80
+
+
+**Full Changelog**: https://github.com/philipthamm/SnipNation/compare/v1.0.1...v1.1.0
+
 ## 1.0.1 (2026-11-29)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
