@@ -23,7 +23,7 @@ public partial class EditorWindow
         {
             if (!dragged)
                 return style.CreateAnnotation(kind, [start], _activePreset);
-            style = style with { Size = Math.Min(512, bounds.Height) };
+            style = style with { Size = bounds.Height };
             return style.CreateAnnotation(kind, [new(bounds.X, bounds.Y)], _activePreset) with { TextWidth = bounds.Width };
         }
 

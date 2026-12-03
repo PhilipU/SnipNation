@@ -53,8 +53,17 @@ public partial class ScreenshotApp
         await DragLeftMouse(surface, new Point(450, 212), new Point(450, 212));
         await DragLeftMouse(surface, new Point(390, 263), new Point(355, 277));
 
+        ((RadioButton)editor.FindName("EraserTool")).IsChecked = true;
+        await DragLeftMouse(surface, new Point(65, 130), new Point(252, 130));
+
         var bubbleTool = (RadioButton)editor.FindName("SpeechBubbleTool");
         bubbleTool.IsChecked = true;
+        await DragLeftMouse(surface, new Point(425, 344), new Point(650, 400));
+        if (!text.IsKeyboardFocused)
+            throw new InvalidOperationException("Placing a Speech Bubble did not focus its inline text editor.");
+        text.Text = "Dolor sit amet.";
+        editor.FinishInlineText(apply: true);
+
         bubbleTool.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         var picker = (FrameworkElement)editor.FindName("PresetPanel");
         if (!picker.IsVisible)
@@ -67,9 +76,11 @@ public partial class ScreenshotApp
         Click(editor, "SaveButton");
         editor.Close();
         var marks = CaptureStore.LoadEdits(speech).Annotations;
-        if (marks.Length != 3 || marks[2].TextWidth is not (> 202 and < 206) ||
+        if (marks.Length != 5 || marks[2].TextWidth is not (> 202 and < 206) ||
             !marks[0].Points.Take(2).SequenceEqual(bubble.Points.Take(2)) || Math.Abs(marks[0].Points[2].X - 355) > 2 ||
-            marks[1].Points is not [var marker, var target] || marker != number.Points[0] || Math.Abs(target.X - 150) > 2)
-            throw new InvalidOperationException("The editor did not save wrapped text and independently moved connector tips.");
+            marks[1].Points is not [var marker, var target] || marker != number.Points[0] || Math.Abs(target.X - 150) > 2 ||
+            marks[3].Kind != AnnotationKind.Eraser || marks[3].Argb != eraser.Argb ||
+            marks[4] is not { Kind: AnnotationKind.SpeechBubble, Text: "Dolor sit amet." })
+            throw new InvalidOperationException("The editor did not save the added markup and the moved connector tips.");
     }
 }

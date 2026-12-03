@@ -398,8 +398,6 @@ public partial class GalleryWindow : Window
 
         var scale = Math.Clamp(ThumbnailScale.ScaleX * Math.Pow(1.2, e.Delta / 120.0), 0.6, 1.6);
         ThumbnailScale.ScaleX = ThumbnailScale.ScaleY = scale;
-        if (ItemFromEvent(e) is { } item)
-            PreviewList.ScrollIntoView(item);
         e.Handled = true;
     }
 

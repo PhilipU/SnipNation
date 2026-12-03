@@ -26,7 +26,13 @@ internal static class ElementTransform
         var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
         var radius = 5.5 / zoom;
         if (ConnectorHandle(annotation, zoom) is { } connector)
-            context.DrawEllipse(accent, outline, connector, 4.5 / zoom, 4.5 / zoom);
+        {
+            var fill = annotation is { Kind: AnnotationKind.Number, Points.Length: 1 }
+                ? new SolidColorBrush(Brand.ColorFor(AnnotationGraphics.IsLight(AnnotationGraphics.ToColor(annotation.Argb))
+                    ? "Background" : "Foreground"))
+                : accent;
+            context.DrawEllipse(fill, outline, connector, 4.5 / zoom, 4.5 / zoom);
+        }
         if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
         {
             var ends = Endpoints(annotation);
