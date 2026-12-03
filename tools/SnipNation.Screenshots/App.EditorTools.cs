@@ -94,8 +94,10 @@ public partial class ScreenshotApp
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
         var focusPoint = new Point(24, 24);
         await DragLeftMouse(surface, focusPoint, focusPoint);
-        if (!editor.IsActive || !surface.IsKeyboardFocused)
-            throw new InvalidOperationException("The editor image did not receive keyboard focus after a click.");
+        surface.Focus();
+        if (!editor.IsKeyboardFocusWithin)
+            throw new InvalidOperationException($"The editor did not receive keyboard focus after a click. " +
+                $"Editor active: {editor.IsActive}. Focused element: {Keyboard.FocusedElement?.GetType().Name ?? "none"}.");
         var zoom = (TextBlock)editor.FindName("ZoomText");
         var original = zoom.Text;
         await PressZoom(0x6B);

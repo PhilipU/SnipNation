@@ -114,14 +114,14 @@ public partial class EditorWindow : Window
         var scale = (dpi == 0 ? 96 : dpi) / 96.0;
         if (Width * scale > area.Width || Height * scale > area.Height)
         {
-            var width = Math.Min((int)Math.Round(Width * scale), area.Width);
-            var height = Math.Min((int)Math.Round(Height * scale), area.Height);
-            MinWidth = Math.Min(MinWidth, width / scale);
-            MinHeight = Math.Min(MinHeight, height / scale);
-            Width = width / scale;
-            Height = height / scale;
-            NativeMethods.SetWindowPos(handle, 0, area.Left + (area.Width - width) / 2,
-                area.Top + (area.Height - height) / 2, width, height, NativeMethods.NoActivateOrZOrder);
+            var availableWidth = area.Width / scale;
+            var availableHeight = area.Height / scale;
+            MinWidth = Math.Min(MinWidth, availableWidth);
+            MinHeight = Math.Min(MinHeight, availableHeight);
+            Width = Math.Min(Width, availableWidth);
+            Height = Math.Min(Height, availableHeight);
+            Left = area.Left / scale + (availableWidth - Width) / 2;
+            Top = area.Top / scale + (availableHeight - Height) / 2;
         }
         Brand.ApplyCaption(this);
     }
