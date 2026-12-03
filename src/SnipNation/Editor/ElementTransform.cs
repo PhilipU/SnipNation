@@ -102,16 +102,16 @@ internal static class ElementTransform
     {
         if (handle == ElementHandle.Connector)
         {
-            var inverse = AnnotationGraphics.Placement(annotation);
-            inverse.Invert();
+            var local = AnnotationGraphics.Placement(annotation);
+            local.Invert();
             if (annotation.Points is [var marker])
             {
-                var target = inverse.Transform(cursor);
+                var target = local.Transform(cursor);
                 return annotation with { Points = [marker, new(target.X, target.Y)] };
             }
 
             var points = (ImagePoint[])annotation.Points.Clone();
-            var delta = inverse.Transform(cursor - start);
+            var delta = local.Transform(cursor - start);
             points[^1] = new ImagePoint(points[^1].X + delta.X, points[^1].Y + delta.Y);
             return annotation with { Points = points };
         }

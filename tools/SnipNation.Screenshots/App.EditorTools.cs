@@ -702,6 +702,7 @@ public partial class ScreenshotApp
         {
             gallery.Present(activate: true, targetHandle);
             var list = (ListBox)gallery.FindName("PreviewList");
+            await VerifyGalleryControls(gallery, list);
             list.SelectedIndex = 0;
             var menu = list.ContextMenu;
             menu.PlacementTarget = list;
@@ -809,6 +810,58 @@ public partial class ScreenshotApp
                 SetCursorPos(cursor.X, cursor.Y);
         }
         Console.WriteLine("Verified gallery dismissal on focus loss and outside clicks, and that the context menu remains usable.");
+    }
+
+    private static async Task VerifyGalleryControls(GalleryWindow gallery, ListBox list)
+    {
+        list.UpdateLayout();
+        var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+        var screenshotMenu = list.ContextMenu;
+        var requested = false;
+        gallery.SettingsRequested += () => requested = true;
+        list.SelectedIndex = 0;
+        await ClickCanvas(list, new Point(list.ActualWidth / 2, list.ActualHeight - 18), right: true);
+        await WaitFor(() => list.ContextMenu.IsOpen, "The gallery did not open a menu for an empty area.");
+        var settings = list.ContextMenu;
+        if (list.SelectedIndex >= 0 || settings.Items.Count != 1 || settings.Items[0] is not MenuItem { Header: "Settings" } entry)
+            throw new InvalidOperationException("The empty gallery area did not show a Settings-only menu.");
+        entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if (!requested)
+            throw new InvalidOperationException("The blank-area menu did not open Settings.");
+        settings.IsOpen = false;
+
+        await ClickCanvas(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2), right: true);
+        await WaitFor(() => screenshotMenu.IsOpen, "The gallery did not restore the screenshot menu on a thumbnail.");
+        screenshotMenu.IsOpen = false;
+        tile.Focus();
+        try
+        {
+            keybd_event(0x11, 0, 0, 0);
+            await WaitFor(() => Keyboard.Modifiers.HasFlag(ModifierKeys.Control), "The gallery did not receive Ctrl.");
+            var width = tile.ActualWidth;
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
+                { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+            tile.RaiseEvent(wheel);
+            list.UpdateLayout();
+            if (!wheel.Handled || tile.ActualWidth <= width)
+                throw new InvalidOperationException("Ctrl and mouse wheel did not enlarge the gallery thumbnails.");
+        }
+        finally
+        {
+            keybd_event(0x11, 0, 2, 0);
+            await WaitFor(() => !Keyboard.Modifiers.HasFlag(ModifierKeys.Control), "The gallery did not release Ctrl.");
+        }
+
+        static async Task WaitFor(Func<bool> ready, string error)
+        {
+            var deadline = Environment.TickCount64 + 3000;
+            while (!ready())
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException(error);
+                await Task.Delay(20);
+            }
+        }
     }
 
     private static async Task VerifyMonitorClicks()
