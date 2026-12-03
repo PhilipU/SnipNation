@@ -92,6 +92,8 @@ public partial class ScreenshotApp
             throw new InvalidOperationException("The editor did not route Open image.");
 
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        var viewport = (ScrollViewer)editor.FindName("Viewport");
+        var zoomCanvas = (FrameworkElement)editor.FindName("ZoomCanvas");
         var focusPoint = new Point(24, 24);
         await DragLeftMouse(surface, focusPoint, focusPoint);
         surface.Focus();
@@ -120,8 +122,17 @@ public partial class ScreenshotApp
         if (zoom.Text != original)
             throw new InvalidOperationException("The mouse wheel did not restore the previous zoom.");
 
+        var leftEdge = surface.TranslatePoint(new Point(0, surface.Height / 2), viewport);
+        await MoveMouse(viewport, new Point(leftEdge.X / 2, leftEdge.Y));
+        await TurnWheel(120);
+        if (zoom.Text == original)
+            throw new InvalidOperationException("The mouse wheel did not zoom over the empty editor canvas.");
+        await TurnWheel(-120);
+        if (zoom.Text != original)
+            throw new InvalidOperationException("Zooming out from the empty editor canvas did not restore the previous zoom.");
+
+        await MoveMouse(surface, new Point(surface.Width / 2, surface.Height / 2));
         await TurnWheel(480);
-        var viewport = (ScrollViewer)editor.FindName("Viewport");
         viewport.ScrollToHorizontalOffset(viewport.ScrollableWidth / 2);
         viewport.ScrollToVerticalOffset(viewport.ScrollableHeight / 2);
         viewport.UpdateLayout();
@@ -140,7 +151,7 @@ public partial class ScreenshotApp
         await TurnWheel(-480);
         if (zoom.Text != original)
             throw new InvalidOperationException("The mouse wheel did not return to the initial zoom.");
-        Console.WriteLine("Verified that mouse wheel zoom keeps the image point beneath the pointer in place.");
+        Console.WriteLine("Verified pointer-centered wheel zoom on the image and wheel zoom from the surrounding canvas.");
 
         void VerifyAnchor()
         {
@@ -157,21 +168,20 @@ public partial class ScreenshotApp
                 throw new InvalidOperationException("Could not read the pointer before sending wheel input.");
             var screen = new Point(location.X, location.Y);
             var deadline = Environment.TickCount64 + 3000;
-            while (!surface.IsMouseOver || (surface.PointToScreen(Mouse.GetPosition(surface)) - screen).Length > 1)
+            while (!zoomCanvas.IsMouseOver || (zoomCanvas.PointToScreen(Mouse.GetPosition(zoomCanvas)) - screen).Length > 1)
             {
                 if (Environment.TickCount64 >= deadline)
                     throw new InvalidOperationException("The editor did not receive the mouse move before wheel input.");
                 await Task.Delay(15);
             }
 
-            var layout = (FrameworkElement)editor.FindName("ImageLayout");
             var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             MouseWheelEventHandler onWheel = (_, args) =>
             {
                 if (args.Delta == delta && args.Handled)
                     received.TrySetResult();
             };
-            layout.AddHandler(Mouse.PreviewMouseWheelEvent, onWheel, handledEventsToo: true);
+            zoomCanvas.AddHandler(Mouse.PreviewMouseWheelEvent, onWheel, handledEventsToo: true);
             try
             {
                 mouse_event(0x0800, 0, 0, unchecked((uint)delta), 0);
@@ -184,7 +194,7 @@ public partial class ScreenshotApp
             }
             finally
             {
-                layout.RemoveHandler(Mouse.PreviewMouseWheelEvent, onWheel);
+                zoomCanvas.RemoveHandler(Mouse.PreviewMouseWheelEvent, onWheel);
             }
         }
 
@@ -817,17 +827,21 @@ public partial class ScreenshotApp
         list.UpdateLayout();
         var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
         var screenshotMenu = tile.ContextMenu;
-        var requested = false;
-        gallery.SettingsRequested += () => requested = true;
+        var settingsRequested = false;
+        var folderRequested = false;
+        gallery.SettingsRequested += () => settingsRequested = true;
+        gallery.OpenFolderRequested += () => folderRequested = true;
         list.SelectedIndex = 0;
         await ClickCanvas(list, new Point(list.ActualWidth / 2, list.ActualHeight - 18), right: true);
         var settings = gallery.ContextMenu;
         await WaitFor(() => settings.IsOpen, "The gallery did not open a menu for an empty area.");
-        if (settings.Items.Count != 1 || settings.Items[0] is not MenuItem { Header: "Settings" } entry)
-            throw new InvalidOperationException("The empty gallery area did not show a Settings-only menu.");
-        entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        if (!requested)
-            throw new InvalidOperationException("The blank-area menu did not open Settings.");
+        if (settings.Items.Count != 2 || settings.Items[0] is not MenuItem { Header: "Open folder in File Explorer" } openFolder ||
+            settings.Items[1] is not MenuItem { Header: "Settings" } openSettings)
+            throw new InvalidOperationException("The empty gallery area did not show the folder and settings actions.");
+        openFolder.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        openSettings.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        if (!folderRequested || !settingsRequested)
+            throw new InvalidOperationException("The blank-area menu did not route both actions.");
         settings.IsOpen = false;
 
         await ClickCanvas(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2), right: true);

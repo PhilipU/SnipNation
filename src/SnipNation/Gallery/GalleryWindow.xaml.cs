@@ -61,6 +61,7 @@ public partial class GalleryWindow : Window
 
     internal event Action? CaptureRequested;
     internal event Action? OpenImageRequested;
+    internal event Action? OpenFolderRequested;
     internal event Action? SettingsRequested;
     internal event Action? UpdateCheckRequested;
     internal event Action? UpdateRestartRequested;
@@ -340,6 +341,8 @@ public partial class GalleryWindow : Window
     private void ScreenshotClicked(object sender, RoutedEventArgs e) => CaptureRequested?.Invoke();
 
     private void OpenImageClicked(object sender, RoutedEventArgs e) => OpenImageRequested?.Invoke();
+
+    private void OpenFolderClicked(object sender, RoutedEventArgs e) => OpenFolderRequested?.Invoke();
 
     private void SettingsClicked(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
