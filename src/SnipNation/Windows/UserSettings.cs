@@ -8,7 +8,7 @@ using SnipNation.Branding;
 namespace SnipNation.Windows;
 
 internal sealed record AppPreferences(string? ScreenshotFolder, UpdateChannel? UpdateChannel, bool AutomaticUpdates = true,
-    AppTheme Theme = AppTheme.Dark);
+    AppTheme Theme = AppTheme.Light);
 
 internal static class UserSettings
 {
@@ -146,7 +146,7 @@ internal static class UserSettings
                 {
                     ScreenshotFolder = FullPathOrNull(preferences.ScreenshotFolder) ?? previousFolder,
                     UpdateChannel = preferences.UpdateChannel is { } channel && Enum.IsDefined(channel) ? channel : null,
-                    Theme = Enum.IsDefined(preferences.Theme) ? preferences.Theme : AppTheme.Dark
+                    Theme = Enum.IsDefined(preferences.Theme) ? preferences.Theme : AppTheme.Light
                 };
             }
         }

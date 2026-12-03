@@ -36,7 +36,7 @@ public partial class EditorWindow : Window
     private AnnotationStyle? _gestureStyle;
     private int _gestureNumber;
     private int _clickTarget = -1;
-    private bool _movingNumberTarget;
+    private uint? _eraserColor;
     private ElementHandle? _elementHandle;
     private PixelRect? _cropSelection;
     private PixelRect? _cropStart;
@@ -103,7 +103,8 @@ public partial class EditorWindow : Window
     private bool IsCropping => CropButton.IsChecked == true;
     private bool IsTransforming => _tool is null || _elementHandle is not null;
     private bool DrawsByDragging => _tool is AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Freehand
-        or AnnotationKind.Frame or AnnotationKind.Highlight or AnnotationKind.Obscure;
+        or AnnotationKind.Frame or AnnotationKind.Highlight or AnnotationKind.Obscure or AnnotationKind.Text
+        or AnnotationKind.SpeechBubble or AnnotationKind.Eraser;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -165,7 +166,7 @@ public partial class EditorWindow : Window
         if (_anchor is not null)
             return;
 
-        if (_tool == AnnotationKind.Text && _textEdit is not null)
+        if (_tool is AnnotationKind.Text or AnnotationKind.SpeechBubble && _textEdit is not null)
         {
             FinishInlineText(apply: true);
             SelectTool.IsChecked = true;
@@ -179,29 +180,20 @@ public partial class EditorWindow : Window
         _elementHandle = !IsCropping && SelectedAnnotation is { } selected
             ? ElementTransform.HitHandle(selected, cursor, _scale.ScaleX)
             : null;
-        if (!IsCropping && _elementHandle is null && _tool == AnnotationKind.Text)
-        {
-            StartInlineText(_presets.Get(AnnotationKind.Text, _activePreset)
-                .CreateAnnotation(AnnotationKind.Text, [ImagePosition(cursor)], _activePreset));
-            e.Handled = true;
-            return;
-        }
-
         if (!IsCropping && _tool is null)
         {
-            if (_elementHandle is null && (_selected < 0 || !IsNumberTarget(Annotations[_selected], cursor)))
+            if (_elementHandle is null)
                 _selected = FindAnnotation(cursor);
             UpdateView();
             if (_selected < 0)
                 return;
-            _movingNumberTarget = _elementHandle is null && IsNumberTarget(Annotations[_selected], cursor);
             if (_elementHandle is null && e.ClickCount == 2)
             {
                 var annotation = Annotations[_selected];
-                if (annotation.Kind is AnnotationKind.Text or AnnotationKind.Control)
+                if (annotation.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble or AnnotationKind.Control)
                 {
                     e.Handled = true;
-                    if (annotation.Kind == AnnotationKind.Text)
+                    if (annotation.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble)
                         StartInlineText(annotation, _selected);
                     else
                         EditSelectedStyle();
@@ -224,6 +216,9 @@ public partial class EditorWindow : Window
                 if (!IsTransforming && DrawsByDragging)
                     _clickTarget = FindAnnotation(cursor);
                 _gestureStyle = _tool is { } kind ? _presets.Get(kind, _activePreset) : null;
+                if (_tool == AnnotationKind.Eraser && _gestureStyle is { } eraser)
+                    _gestureStyle = eraser with { Argb = (_eraserColor ??= Images.DominantBackground(_image)),
+                        Pattern = StrokePattern.Solid };
                 _stroke.Add(point);
                 if (_tool == AnnotationKind.Number)
                     _gestureNumber = _edits.NextNumber;
@@ -263,6 +258,8 @@ public partial class EditorWindow : Window
         {
             if (replacing)
                 ReplaceSelected(preview);
+            else if (preview.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble)
+                StartInlineText(preview);
             else
             {
                 _selected = -1;
@@ -270,10 +267,7 @@ public partial class EditorWindow : Window
             }
         }
         else if (clicked >= 0)
-        {
-            _selected = clicked;
-            UpdateView();
-        }
+            SelectAnnotation(clicked);
         e.Handled = true;
     }
 
@@ -311,7 +305,11 @@ public partial class EditorWindow : Window
                 _preview = ElementTransform.Drag(annotation, handle, new Point(start.X, start.Y), new Point(point.X, point.Y),
                     keepAspect: !Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
             else
-                _preview = MoveSelection(dx, dy);
+                _preview = Annotations[_selected].Offset(dx, dy);
+        }
+        else if (kind is AnnotationKind.Text or AnnotationKind.SpeechBubble)
+        {
+            _preview = TextAnnotation(kind, start, point);
         }
         else if (kind == AnnotationKind.Number)
         {
@@ -339,7 +337,7 @@ public partial class EditorWindow : Window
             }
             _preview = controlStyle.CreateAnnotation(kind, points, _activePreset, defaults.Text);
         }
-        else if (kind == AnnotationKind.Freehand)
+        else if (kind is AnnotationKind.Freehand or AnnotationKind.Eraser)
         {
             var last = _stroke[^1];
             if (Math.Abs(last.X - point.X) >= 0.5 || Math.Abs(last.Y - point.Y) >= 0.5)
@@ -368,24 +366,6 @@ public partial class EditorWindow : Window
         return new ImagePoint(start.X + distance * Math.Cos(angle), start.Y + distance * Math.Sin(angle));
     }
 
-    private bool IsNumberTarget(Annotation annotation, Point point) =>
-        annotation is { Kind: AnnotationKind.Number, Points: [_, var target] } &&
-        (point - AnnotationGraphics.Placement(annotation).Transform(new Point(target.X, target.Y))).Length <= 7 / _scale.ScaleX;
-
-    private Annotation MoveSelection(double dx, double dy)
-    {
-        var annotation = Annotations[_selected];
-        if (!_movingNumberTarget)
-            return annotation.Offset(dx, dy);
-
-        var points = (ImagePoint[])annotation.Points.Clone();
-        var inverse = AnnotationGraphics.Placement(annotation);
-        inverse.Invert();
-        var delta = inverse.Transform(new Vector(dx, dy));
-        points[1] = new ImagePoint(points[1].X + delta.X, points[1].Y + delta.Y);
-        return annotation with { Points = points };
-    }
-
     private void ClearGesture()
     {
         if (_anchor is null)
@@ -394,7 +374,6 @@ public partial class EditorWindow : Window
         _preview = null;
         _gestureStyle = null;
         _clickTarget = -1;
-        _movingNumberTarget = false;
         _elementHandle = null;
         _cropStart = null;
         _stroke.Clear();
@@ -442,6 +421,13 @@ public partial class EditorWindow : Window
     private int FindAnnotation(Point point) =>
         Array.FindLastIndex(Annotations, mark => AnnotationGraphics.HitTest(mark, point, 5 / _scale.ScaleX));
 
+    private void SelectAnnotation(int index)
+    {
+        SelectTool.IsChecked = true;
+        _selected = index;
+        UpdateView();
+    }
+
     private void Add(Annotation annotation) => Commit(_edits.Add(annotation));
 
     private void ReplaceSelected(Annotation annotation) => Commit(_edits.ReplaceAt(_selected, annotation));
@@ -484,6 +470,7 @@ public partial class EditorWindow : Window
         if (imageChanged)
         {
             _image = Images.Crop(_original, edits.Crop);
+            _eraserColor = null;
             _surface.SetImage(_image);
             FitToViewport();
         }
@@ -612,6 +599,8 @@ public partial class EditorWindow : Window
             if (e.Key == Key.Escape || e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             {
                 FinishInlineText(apply: e.Key == Key.Enter);
+                if (e.Key == Key.Escape)
+                    SelectTool.IsChecked = true;
                 _surface.Focus();
                 e.Handled = true;
                 return;
@@ -621,7 +610,18 @@ public partial class EditorWindow : Window
             FinishInlineText(apply: true);
         }
 
-        if (Keyboard.Modifiers == ModifierKeys.Control)
+        if (e.Key == Key.Escape)
+        {
+            if (IsCropping)
+                ExitCropMode();
+            else
+            {
+                ClearGesture();
+                SelectAnnotation(-1);
+                _surface.Focus();
+            }
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control)
         {
             switch (e.Key)
             {
@@ -644,22 +644,6 @@ public partial class EditorWindow : Window
         else if (e.Key == Key.Delete && _anchor is null)
         {
             DeleteSelection();
-        }
-        else if (e.Key == Key.Escape)
-        {
-            if (_presetAnchor is { } anchor)
-            {
-                ClosePresets();
-                anchor.Focus();
-            }
-            else if (IsCropping)
-                ExitCropMode();
-            else
-            {
-                ClearGesture();
-                _selected = -1;
-                UpdateView();
-            }
         }
         else
         {

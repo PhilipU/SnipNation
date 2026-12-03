@@ -24,6 +24,8 @@ public partial class GalleryWindow : Window
     private readonly ObservableCollection<GalleryItem> _items = [];
     private readonly NativeMethods.HookCallback _mouse;
     private readonly string _runningVersion;
+    private readonly ContextMenu _screenshotMenu;
+    private readonly ContextMenu _settingsMenu;
     private readonly DispatcherTimer _dismiss = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private nint _mouseHook;
     private int _insideButtonUp;
@@ -44,6 +46,8 @@ public partial class GalleryWindow : Window
         _mouse = TrackOutsideClick;
         _dismiss.Tick += DismissAfterRelease;
         InitializeComponent();
+        _screenshotMenu = PreviewList.ContextMenu;
+        _settingsMenu = (ContextMenu)FindResource("GallerySettingsMenu");
         PreviewList.ItemsSource = _items;
         IsVisibleChanged += (_, _) =>
         {
@@ -238,9 +242,11 @@ public partial class GalleryWindow : Window
     {
         var target = NativeMethods.TopLevelWindowAt(Marshal.PtrToStructure<NativeMethods.NativePoint>(data));
         return target != Handle &&
-            !(PreviewList.ContextMenu is { IsOpen: true } menu && PresentationSource.FromVisual(menu) is HwndSource popup &&
-                target == popup.Handle);
+            !IsMenuWindow(ContextMenu, target) && !IsMenuWindow(PreviewList.ContextMenu, target);
     }
+
+    private static bool IsMenuWindow(ContextMenu menu, nint target) =>
+        menu.IsOpen && PresentationSource.FromVisual(menu) is HwndSource popup && target == popup.Handle;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -370,11 +376,24 @@ public partial class GalleryWindow : Window
         }
     }
 
-    private void PreviewRightClick(object sender, MouseButtonEventArgs e) => PreviewList.SelectedItem = ItemFromEvent(e);
+    private void PreviewRightClick(object sender, MouseButtonEventArgs e)
+    {
+        PreviewList.SelectedItem = ItemFromEvent(e);
+        ChoosePreviewMenu();
+    }
+
+    private void PreviewMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (e.CursorLeft == -1 && e.CursorTop == -1)
+            ChoosePreviewMenu();
+    }
+
+    private void ChoosePreviewMenu() =>
+        PreviewList.ContextMenu = PreviewList.SelectedItem is GalleryItem ? _screenshotMenu : _settingsMenu;
 
     private void ZoomThumbnails(object sender, MouseWheelEventArgs e)
     {
-        if (_items.Count == 0 || IsDragging)
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || _items.Count == 0 || IsDragging)
             return;
 
         var scale = Math.Clamp(ThumbnailScale.ScaleX * Math.Pow(1.2, e.Delta / 120.0), 0.6, 1.6);

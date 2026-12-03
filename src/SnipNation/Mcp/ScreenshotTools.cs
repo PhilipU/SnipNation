@@ -151,7 +151,7 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
             throw new CaptureEditConflictException();
 
         var original = Images.Read(capture.OriginalPath);
-        var edits = ScreenshotEdits.Apply(document.Edits, operations, original.PixelWidth, original.PixelHeight, _presets);
+        var edits = ScreenshotEdits.Apply(document.Edits, operations, original, _presets);
         cancellationToken.ThrowIfCancellationRequested();
         var nextRevision = save
             ? CaptureStore.SaveEdits(capture, edits, revision, undo: [document.Edits, .. document.Undo])
@@ -341,7 +341,8 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
                 {
                     Index = index, mark.Kind, mark.Points, mark.Transform,
                     Preset = mark.PresetIndex is { } slot ? (int?)(AnnotationPresetStore.PositionOf(slot) + 1) : null,
-                    Text = mark.Kind is AnnotationKind.Text or AnnotationKind.Control ? mark.Text : null,
+                    Text = mark.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble or AnnotationKind.Control ? mark.Text : null,
+                    mark.TextWidth,
                     Number = mark.Kind == AnnotationKind.Number ? (int?)mark.Number : null,
                     Image = mark.Image is { } pasted ? new { pasted.Width, pasted.Height, pasted.Rotation, pasted.Border, pasted.Shadow } : null,
                     Style = StylePatch.Describe(mark.Style)

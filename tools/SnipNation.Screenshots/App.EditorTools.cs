@@ -238,25 +238,29 @@ public partial class ScreenshotApp
         ShowForScreenshot(editor, activate: true);
         var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
         var highlight = (RadioButton)editor.FindName("HighlightTool");
+        var select = (RadioButton)editor.FindName("SelectTool");
         var lineMiddle = new Point(150, 100);
         var lineOnly = new Point(110, 100);
         highlight.IsChecked = true;
 
         await ClickCanvas(surface, lineMiddle);
+        if (select.IsChecked != true)
+            throw new InvalidOperationException("Clicking an existing element did not activate Select.");
         await PressDelete();
         if (SaveAnnotations().Length != 0)
             throw new InvalidOperationException("Clicking an existing element with Highlight active did not select it.");
         Click(editor, "UndoButton");
 
+        highlight.IsChecked = true;
         await DragCanvas(lineMiddle, new Point(240, 150));
         if (SaveAnnotations() is not [{ Kind: AnnotationKind.Line }, { Kind: AnnotationKind.Highlight }])
             throw new InvalidOperationException("Dragging from an existing element did not draw a highlight.");
 
         var menu = surface.ContextMenu;
         await ClickCanvas(surface, lineOnly, right: true);
-        if (!menu.IsOpen || highlight.IsChecked != true ||
+        if (!menu.IsOpen || select.IsChecked != true ||
             menu.Items[2] is not MenuItem { Header: "Remove", Icon: not null } remove)
-            throw new InvalidOperationException("The element context menu did not offer Remove with Highlight active.");
+            throw new InvalidOperationException("The element context menu did not offer Remove after switching to Select.");
         await PressDelete();
         if (menu.IsOpen || SaveAnnotations() is not [{ Kind: AnnotationKind.Highlight }])
             throw new InvalidOperationException("Delete did not remove the selection while the context menu was open.");
@@ -578,19 +582,14 @@ public partial class ScreenshotApp
         list.UpdateLayout();
         var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
         var initialWidth = tile.ActualWidth;
-        if (initialWidth <= 115 || ResizeTile(120) <= initialWidth || Math.Abs(ResizeTile(-120) - initialWidth) > 1)
-            throw new InvalidOperationException("The gallery did not show larger thumbnails and resize them with the mouse wheel.");
-        list.ScrollIntoView(list.Items[^1]);
-
-        double ResizeTile(int delta)
+        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
         {
-            tile.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
-            {
-                RoutedEvent = Mouse.PreviewMouseWheelEvent
-            });
-            list.UpdateLayout();
-            return tile.ActualWidth;
-        }
+            RoutedEvent = Mouse.PreviewMouseWheelEvent
+        };
+        tile.RaiseEvent(wheel);
+        if (initialWidth <= 115 || wheel.Handled || tile.ActualWidth != initialWidth)
+            throw new InvalidOperationException("The gallery intercepted the mouse wheel without Ctrl.");
+        list.ScrollIntoView(list.Items[^1]);
     }
 
     private static async Task VerifyGalleryDrop(CaptureFile capture, string folder)

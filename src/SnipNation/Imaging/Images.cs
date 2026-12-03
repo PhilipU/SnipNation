@@ -40,6 +40,20 @@ internal static class Images
         return Compose(Crop(Read(capture.OriginalPath), edits.Crop), edits.Annotations);
     }
 
+    internal static uint DominantBackground(BitmapSource image)
+    {
+        var scale = Math.Min(1, 64.0 / Math.Max(image.PixelWidth, image.PixelHeight));
+        var sample = scale < 1 ? new TransformedBitmap(image, new ScaleTransform(
+            Math.Max(scale, 1.0 / image.PixelWidth), Math.Max(scale, 1.0 / image.PixelHeight))) : image;
+        var converted = new FormatConvertedBitmap(sample, PixelFormats.Bgra32, null, 0);
+        var pixels = new uint[converted.PixelWidth * converted.PixelHeight];
+        converted.CopyPixels(pixels, converted.PixelWidth * sizeof(uint), 0);
+        var dominant = pixels.Where(pixel => pixel >= 0x80000000u)
+            .GroupBy(pixel => pixel & 0x00F0F0F0u)
+            .MaxBy(group => group.Count());
+        return (dominant?.First() ?? 0xFFFFFFFFu) | 0xFF000000u;
+    }
+
     internal static async Task<CaptureFile?> ImportFromDialogAsync(Window owner, CaptureStore store)
     {
         var dialog = new OpenFileDialog

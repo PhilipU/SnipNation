@@ -13,7 +13,9 @@ public enum AnnotationKind
     Number,
     Image,
     Obscure,
-    Control
+    Control,
+    SpeechBubble,
+    Eraser
 }
 
 public readonly record struct ImagePoint(double X, double Y);
@@ -135,7 +137,8 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PastedImage? Image = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AnnotationTransform? Transform = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TextWidth = null)
 {
     public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter, Control);
 

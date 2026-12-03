@@ -22,8 +22,10 @@ internal static class AnnotationPreview
         ImagePoint[] points = kind switch
         {
             AnnotationKind.Text => [new(0, 0)],
+            AnnotationKind.SpeechBubble => [new(0, 0), new(67, 29), new(16, 44)],
             AnnotationKind.Highlight or AnnotationKind.Obscure => [new(0, 0), new(width, height)],
             AnnotationKind.Freehand => [new(0, 4), new(9, 9), new(18, 7), new(29, -5), new(41, -8), new(53, -4), new(64, -8)],
+            AnnotationKind.Eraser => [new(0, 0), new(48, 0)],
             AnnotationKind.Frame => [new(0, 0), new(64, 31)],
             AnnotationKind.Number => [new(0, 0), new(49, 13)],
             AnnotationKind.Control => [new(0, 0), new(controlSize.Width, controlSize.Height)],
@@ -33,8 +35,7 @@ internal static class AnnotationPreview
         var mark = AnnotationGraphics.Create(annotation);
         var bounds = mark.Bounds;
         var outlinedText = kind == AnnotationKind.Text && style.Outline;
-        var useDarkPaper = kind != AnnotationKind.Highlight &&
-            (AnnotationGraphics.IsLight(AnnotationGraphics.ToColor(style.Argb)) != outlinedText);
+        var useDarkPaper = AnnotationGraphics.IsLight(AnnotationGraphics.ToColor(style.Argb)) != outlinedText;
         var paper = new SolidColorBrush(Brand.ColorFor(useDarkPaper ? "Background" : "LightBackground"));
         var sample = new DrawingGroup();
         using (var context = sample.Open())
@@ -42,7 +43,15 @@ internal static class AnnotationPreview
             context.DrawRectangle(paper, null, new Rect(0, 0, width, height));
             if (kind == AnnotationKind.Obscure && style.Filter != ObscureFilter.Cover)
                 Images.Draw(context, FilterSample.Value, new Size(width, height), [annotation]);
-            else if (kind is AnnotationKind.Highlight or AnnotationKind.Obscure)
+            else if (kind == AnnotationKind.Highlight)
+            {
+                var color = new SolidColorBrush(AnnotationGraphics.ToColor(style.Argb | 0xFF000000));
+                context.PushTransform(new MatrixTransform(1.7, 0, 0, 1.7, 23.6, 3.6));
+                context.DrawGeometry(null, new Pen(color, 2) { LineJoin = PenLineJoin.Round },
+                    SvgIconExtension.GetIcon("highlight"));
+                context.Pop();
+            }
+            else if (kind == AnnotationKind.Obscure)
             {
                 context.DrawDrawing(mark);
             }

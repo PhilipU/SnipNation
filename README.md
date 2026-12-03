@@ -21,18 +21,18 @@ Download the [Stable installer](https://github.com/philipthamm/SnipNation/releas
 
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
 2. Click to capture the monitor under the pointer, or double-click to capture all monitors. Drag and release to capture an area, or hover over a window and press **Enter** to capture its outline. Press **Esc** to cancel.
-3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Use the mouse wheel over the thumbnails to resize them. Drag a thumbnail into File Explorer to copy the finished screenshot as a PNG. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it. Click outside the gallery or switch to another window to hide it.
-4. Pick one of the 12 presets for an annotation tool. With **Text**, type directly on the image and click outside the text to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
+3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Scroll with the mouse wheel and hold **Ctrl** to resize thumbnails. Drag a thumbnail into File Explorer to copy the finished screenshot as a PNG. Choose **Open image** in the gallery or editor to edit an existing image file. The newest image appears last. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it. Click outside the gallery or switch to another window to hide it.
+4. Pick one of the 12 presets for an annotation tool. With **Text**, click to type at the preset size or drag a box to set the font size and wrapping width. Click an existing annotation or press **Esc** to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**.
 5. Zoom around the pointer with the mouse wheel or use **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
 6. Close the editor to save your edits and undo history with the image. Press **Ctrl+S** to save while you work or **Ctrl+Shift+C** to copy the edited screenshot. Choose **Apply** (the save icon with a check mark) to save, copy, and close. Use **Export** to save a PNG or JPEG.
 
-Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Use **Select** to adjust either end of a connection.
+Drag with **Frame** to outline an area. With **Numbering**, click to place the next number or drag from the marker to its target. Select a number and drag its round handle to add or move its connector. Use **Speech Bubble** to place a callout, type on the image, and drag the tip to point at a detail. Use **Eraser** to paint over details with the screenshot's dominant background color.
 
 Choose **Windows controls**, pick a preset, and click or drag to place it. In **Select** mode, double-click a control to edit its text or state.
 
 Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Ctrl** while resizing to change its proportions. Drag either endpoint to adjust a selected arrow or line. Hold **Shift** while drawing an arrow or line to snap to 45° increments. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
 
-Open **Settings** in the gallery footer to choose a screenshot folder, select a **Dark** or **Light** theme, manage updates, or register **Print Screen** again. The footer shows your current version, any available update, and a warning if Windows blocks automatic updates. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
+Open **Settings** in the gallery footer or by right-clicking an empty area of the gallery. Choose a screenshot folder, switch between the default **Light** theme and **Dark**, manage updates, or register **Print Screen** again. The footer shows your current version, any available update, and a warning if Windows blocks automatic updates. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
 
 [Connect SnipNation to an MCP client](MCP.md)
 
@@ -61,6 +61,12 @@ Open **Settings** in the gallery footer to choose a screenshot folder, select a 
 
 ![Editor with the Text tool selected and a screenshot annotated with a highlight and a text block](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-text.png)
 
+**Speech bubbles and erasing**
+
+![Editor with a speech bubble pointing to a line in a sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-speech-bubble.png)
+
+![Editor with the Eraser selected and part of a line painted over in the sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-eraser.png)
+
 ![Styled text being entered directly on the document screenshot](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/editor-inline-text.png)
 
 **Windows controls**
@@ -83,7 +89,7 @@ Open **Settings** in the gallery footer to choose a screenshot folder, select a 
 
 ![Twelve arrow presets with basic filled arrows in red, green, yellow, and blue along the first row](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-arrow.png)
 
-![Highlight tool with twelve color swatches](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-highlight.png)
+![Twelve Highlighter presets showing the tool icon in each color](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-highlight.png)
 
 ![Text tool with sans serif, serif, and monospace samples, each with a plain and outlined version](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-text.png)
 
@@ -92,6 +98,10 @@ Open **Settings** in the gallery footer to choose a screenshot folder, select a 
 ![Numbering tool with twelve color, marker shape, and connector presets above a document with numbered steps](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-number.png)
 
 ![Twelve Obscure presets previewing strengths for blur, pixelation, and directional filters on a sample document](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-obscure.png)
+
+![Twelve Speech Bubble presets showing different colors and text styles](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-speech-bubble.png)
+
+![Twelve Eraser presets showing different stroke widths](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/presets-eraser.png)
 
 ![Annotation settings with the arrow shape dropdown open and a preview beside each option](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/tool-settings.png)
 

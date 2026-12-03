@@ -57,6 +57,12 @@ internal sealed class EditorSurface : FrameworkElement
     protected override void OnRender(DrawingContext context)
     {
         Images.Draw(context, _image, new Size(Width, Height), VisibleAnnotations());
+        if (_preview is { Kind: AnnotationKind.Text, TextWidth: { } width, Text.Length: 0 } text)
+        {
+            var origin = text.Points[0];
+            var outline = new Pen((Brush)GetValue(HandleBrushProperty), 1.5 / _zoom) { DashStyle = DashStyles.Dash };
+            context.DrawRectangle(null, outline, new Rect(origin.X, origin.Y, width, text.Size));
+        }
         if (_cropSelection is { } crop)
         {
             var cropBounds = new Rect(crop.X, crop.Y, crop.Width, crop.Height);
@@ -81,12 +87,6 @@ internal sealed class EditorSurface : FrameworkElement
 
         var selected = _moving && _preview is not null ? _preview : _annotations[_selection];
         ElementTransform.DrawHandles(context, selected, _zoom);
-        if (selected is { Kind: AnnotationKind.Number, Points: [_, var target] })
-        {
-            var outline = new Pen(Brand.BrushFor("PaneBrush"), 1 / _zoom);
-            var point = AnnotationGraphics.Placement(selected).Transform(new Point(target.X, target.Y));
-            context.DrawEllipse((Brush)GetValue(HandleBrushProperty), outline, point, 4.5 / _zoom, 4.5 / _zoom);
-        }
     }
 
     private IEnumerable<Annotation> VisibleAnnotations()

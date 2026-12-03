@@ -14,7 +14,8 @@ internal enum ElementHandle
     BottomLeft,
     Rotate,
     Start,
-    End
+    End,
+    Connector
 }
 
 internal static class ElementTransform
@@ -24,6 +25,8 @@ internal static class ElementTransform
         var accent = Brand.BrushFor("AccentBrush");
         var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
         var radius = 5.5 / zoom;
+        if (ConnectorHandle(annotation, zoom) is { } connector)
+            context.DrawEllipse(accent, outline, connector, 4.5 / zoom, 4.5 / zoom);
         if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
         {
             var ends = Endpoints(annotation);
@@ -61,6 +64,8 @@ internal static class ElementTransform
     internal static ElementHandle? HitHandle(Annotation annotation, Point cursor, double zoom)
     {
         var tolerance = 8 / zoom;
+        if (ConnectorHandle(annotation, zoom) is { } connector && (cursor - connector).Length <= tolerance)
+            return ElementHandle.Connector;
         if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
         {
             var ends = Endpoints(annotation);
@@ -95,6 +100,22 @@ internal static class ElementTransform
 
     internal static Annotation Drag(Annotation annotation, ElementHandle handle, Point start, Point cursor, bool keepAspect)
     {
+        if (handle == ElementHandle.Connector)
+        {
+            var inverse = AnnotationGraphics.Placement(annotation);
+            inverse.Invert();
+            if (annotation.Points is [var marker])
+            {
+                var target = inverse.Transform(cursor);
+                return annotation with { Points = [marker, new(target.X, target.Y)] };
+            }
+
+            var points = (ImagePoint[])annotation.Points.Clone();
+            var delta = inverse.Transform(cursor - start);
+            points[^1] = new ImagePoint(points[^1].X + delta.X, points[^1].Y + delta.Y);
+            return annotation with { Points = points };
+        }
+
         if (handle is ElementHandle.Start or ElementHandle.End)
         {
             var local = AnnotationGraphics.Placement(annotation);
@@ -171,10 +192,25 @@ internal static class ElementTransform
             return (AnnotationGraphics.ImageBounds(annotation), rotation);
         }
 
-        var bounds = AnnotationGraphics.CreateLocal(annotation).Bounds;
+        var bounds = annotation.Kind == AnnotationKind.SpeechBubble
+            ? AnnotationGraphics.BubbleBody(annotation) : AnnotationGraphics.CreateLocal(annotation).Bounds;
         if (!bounds.IsEmpty)
             bounds.Inflate(Math.Max(0, (1 - bounds.Width) / 2), Math.Max(0, (1 - bounds.Height) / 2));
         return (bounds, placement);
+    }
+
+    internal static Point? ConnectorHandle(Annotation annotation, double zoom)
+    {
+        if (annotation.Kind is not (AnnotationKind.Number or AnnotationKind.SpeechBubble))
+            return null;
+
+        var placement = AnnotationGraphics.Placement(annotation);
+        var target = annotation.Points[^1];
+        if (annotation.Points.Length > 1)
+            return placement.Transform(new Point(target.X, target.Y));
+
+        var bounds = AnnotationGraphics.CreateLocal(annotation).Bounds;
+        return placement.Transform(new Point(bounds.Right, target.Y)) + new Vector(11 / zoom, 0);
     }
 
     private static Point[] Corners(Rect bounds) => [bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft];

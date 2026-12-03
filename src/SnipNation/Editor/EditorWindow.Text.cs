@@ -12,19 +12,51 @@ public partial class EditorWindow
     private Annotation? _textEdit;
     private int _textIndex;
 
+    private Annotation TextAnnotation(AnnotationKind kind, ImagePoint start, ImagePoint end)
+    {
+        var style = _gestureStyle!;
+        var bounds = new Rect(new Point(start.X, start.Y), new Point(end.X, end.Y));
+        var dragged = bounds.Width >= 1 && bounds.Height >= 1 &&
+            (bounds.Width * _scale.ScaleX >= SystemParameters.MinimumHorizontalDragDistance ||
+                bounds.Height * _scale.ScaleY >= SystemParameters.MinimumVerticalDragDistance);
+        if (kind == AnnotationKind.Text)
+        {
+            if (!dragged)
+                return style.CreateAnnotation(kind, [start], _activePreset);
+            style = style with { Size = Math.Min(512, bounds.Height) };
+            return style.CreateAnnotation(kind, [new(bounds.X, bounds.Y)], _activePreset) with { TextWidth = bounds.Width };
+        }
+
+        if (!dragged)
+        {
+            var width = Math.Min(_image.PixelWidth, 168);
+            var height = Math.Min(_image.PixelHeight, 56);
+            bounds = new Rect(Math.Min(start.X, _image.PixelWidth - width),
+                Math.Min(start.Y, _image.PixelHeight - height), width, height);
+        }
+        var tipY = bounds.Bottom + 24 < _image.PixelHeight ? bounds.Bottom + 24 : bounds.Top - 24;
+        return style.CreateAnnotation(kind, [new(bounds.Left, bounds.Top), new(bounds.Right, bounds.Bottom),
+            new(bounds.Left + bounds.Width / 4, tipY)], _activePreset);
+    }
+
     internal void StartInlineText(Annotation annotation, int index = -1)
     {
         _textEdit = annotation;
         _textIndex = index;
         var matrix = AnnotationGraphics.Placement(annotation);
         var point = annotation.Points[0];
-        var origin = matrix.Transform(new Point(point.X, point.Y));
+        var layout = annotation.Kind == AnnotationKind.SpeechBubble ? AnnotationGraphics.BubbleTextArea(annotation) : Rect.Empty;
+        var width = layout.IsEmpty ? annotation.TextWidth : layout.Width;
+        var origin = matrix.Transform(layout.IsEmpty ? new Point(point.X, point.Y) : layout.TopLeft);
         Canvas.SetLeft(InlineText, origin.X);
         Canvas.SetTop(InlineText, origin.Y);
         InlineText.RenderTransform = new MatrixTransform(matrix.M11, matrix.M12, matrix.M21, matrix.M22, 0, 0);
         InlineText.FontFamily = AnnotationGraphics.TextFont(annotation.Font);
         InlineText.FontSize = annotation.Size;
         InlineText.FontWeight = annotation.Bold ? FontWeights.Bold : FontWeights.Normal;
+        InlineText.MinWidth = width is null ? 96 : 0;
+        InlineText.Width = width ?? double.NaN;
+        InlineText.TextWrapping = width is null ? TextWrapping.NoWrap : TextWrapping.Wrap;
         InlineText.Text = annotation.Text;
         InlineText.Visibility = Visibility.Visible;
         InlineText.Focus();

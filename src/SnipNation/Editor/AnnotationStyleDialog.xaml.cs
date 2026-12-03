@@ -20,7 +20,7 @@ public partial class AnnotationStyleDialog : Window
         InitializeComponent();
         Owner = owner;
 
-        var isText = annotation.Kind == AnnotationKind.Text;
+        var isText = annotation.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble;
         var isHighlight = annotation.Kind == AnnotationKind.Highlight;
         var isNumber = annotation.Kind == AnnotationKind.Number;
         var isObscure = annotation.Kind == AnnotationKind.Obscure;
@@ -42,7 +42,7 @@ public partial class AnnotationStyleDialog : Window
             ? Visibility.Visible : Visibility.Collapsed;
         SizeLabel.Content = annotation.Kind switch
         {
-            AnnotationKind.Text or AnnotationKind.Control => "Font size",
+            AnnotationKind.Text or AnnotationKind.SpeechBubble or AnnotationKind.Control => "Font size",
             AnnotationKind.Number => "Marker size",
             AnnotationKind.Image => "Border width",
             AnnotationKind.Obscure => "Strength",
@@ -83,6 +83,8 @@ public partial class AnnotationStyleDialog : Window
         }
         else
         {
+            if (annotation.Kind == AnnotationKind.Eraser)
+                ColorRow.Visibility = Visibility.Collapsed;
             var colors = ToolPresets.Palette.ToList();
             var color = annotation.Argb | 0xFF000000;
             if (!colors.Any(option => option.Argb == color))
@@ -128,6 +130,7 @@ public partial class AnnotationStyleDialog : Window
         _ready = true;
         RefreshPreview();
         Loaded += (_, _) => (isObscure ? (Control)FilterBox : isControl ? ControlShapeBox :
+            annotation.Kind == AnnotationKind.Eraser ? SizeBox :
             annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
@@ -147,7 +150,7 @@ public partial class AnnotationStyleDialog : Window
                 }
                 : style.CreateAnnotation(_annotation.Kind, _annotation.Points, _annotation.PresetIndex,
                     style.Control is null ? _annotation.Text : ControlTextBox.Text.ReplaceLineEndings("\n"), Number)
-                    with { Transform = _annotation.Transform };
+                    with { Transform = _annotation.Transform, TextWidth = _annotation.TextWidth };
         }
     }
 

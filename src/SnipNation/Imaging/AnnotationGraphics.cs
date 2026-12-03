@@ -62,6 +62,7 @@ internal static partial class AnnotationGraphics
                 context.DrawLine(pen, start, ToPoint(points[1]));
                 break;
             case AnnotationKind.Freehand:
+            case AnnotationKind.Eraser:
                 context.DrawGeometry(null, pen, Path(start, points.Skip(1).Select(ToPoint).ToArray(), false));
                 break;
             case AnnotationKind.Highlight:
@@ -72,7 +73,10 @@ internal static partial class AnnotationGraphics
                     new Rect(start, ToPoint(points[1])));
                 break;
             case AnnotationKind.Text:
-                DrawText(context, annotation, brush, start);
+                DrawText(context, annotation, brush, start, FormatText(annotation, brush, annotation.TextWidth));
+                break;
+            case AnnotationKind.SpeechBubble:
+                DrawSpeechBubble(context, annotation, brush);
                 break;
             case AnnotationKind.Frame:
                 DrawFrame(context, pen, start, ToPoint(points[1]), annotation.Frame);
@@ -152,12 +156,20 @@ internal static partial class AnnotationGraphics
         _ => Brand.FontFamily
     };
 
-    private static void DrawText(DrawingContext context, Annotation annotation, SolidColorBrush brush, Point start)
+    private static FormattedText FormatText(Annotation annotation, Brush brush, double? width)
     {
         var typeface = new Typeface(TextFont(annotation.Font), FontStyles.Normal,
             annotation.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
         var text = new FormattedText(annotation.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             typeface, annotation.Size, brush, 1);
+        if (width is { } constraint)
+            text.MaxTextWidth = constraint;
+        return text;
+    }
+
+    private static void DrawText(DrawingContext context, Annotation annotation, SolidColorBrush brush, Point start,
+        FormattedText text)
+    {
         if (!annotation.Outline)
         {
             context.DrawText(text, start);
