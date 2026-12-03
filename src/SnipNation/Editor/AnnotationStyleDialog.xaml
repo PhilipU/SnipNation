@@ -74,7 +74,7 @@
                 <ComboBox x:Name="ArrowShapeBox" SelectionChanged="StyleChanged" />
             </DockPanel>
             <DockPanel x:Name="FrameShapeRow" Style="{StaticResource FieldRow}">
-                <Label Content="Frame shape" Target="{Binding ElementName=FrameShapeBox}" />
+                <Label Content="Shape" Target="{Binding ElementName=FrameShapeBox}" />
                 <ComboBox x:Name="FrameShapeBox" SelectionChanged="StyleChanged" />
             </DockPanel>
             <DockPanel x:Name="PatternRow" Style="{StaticResource FieldRow}">

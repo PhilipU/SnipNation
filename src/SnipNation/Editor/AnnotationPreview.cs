@@ -22,7 +22,7 @@ internal static class AnnotationPreview
         ImagePoint[] points = kind switch
         {
             AnnotationKind.Text => [new(0, 0)],
-            AnnotationKind.SpeechBubble => [new(0, 0), new(67, 29), new(16, 44)],
+            AnnotationKind.SpeechBubble => [new(0, 0), new(74, 40), new(15, 56)],
             AnnotationKind.Highlight or AnnotationKind.Obscure => [new(0, 0), new(width, height)],
             AnnotationKind.Freehand => [new(0, 4), new(9, 9), new(18, 7), new(29, -5), new(41, -8), new(53, -4), new(64, -8)],
             AnnotationKind.Eraser => [new(0, 0), new(48, 0)],
@@ -31,6 +31,8 @@ internal static class AnnotationPreview
             AnnotationKind.Control => [new(0, 0), new(controlSize.Width, controlSize.Height)],
             _ => [new(0, 14), new(64, 0)]
         };
+        if (kind == AnnotationKind.SpeechBubble)
+            style = style with { Size = Math.Min(style.Size, 18) };
         var annotation = style.CreateAnnotation(kind, points, text: text, number: kind == AnnotationKind.Number ? number : 0);
         var mark = AnnotationGraphics.Create(annotation);
         var bounds = mark.Bounds;

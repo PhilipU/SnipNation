@@ -106,6 +106,12 @@ internal static partial class AnnotationGraphics
             inverse.Invert();
             return imageBounds.Contains(inverse.Transform(point));
         }
+        if (annotation.Kind == AnnotationKind.Text && annotation.TextWidth is not null)
+        {
+            var textBounds = TextBoxBounds(annotation);
+            textBounds.Inflate(tolerance, tolerance);
+            return textBounds.Contains(point);
+        }
 
         var drawing = CreateLocal(annotation);
         var bounds = drawing.Bounds;
@@ -156,6 +162,14 @@ internal static partial class AnnotationGraphics
         _ => Brand.FontFamily
     };
 
+    internal static Rect TextBoxBounds(Annotation annotation)
+    {
+        var text = FormatText(annotation, Brushes.Black, annotation.TextWidth);
+        return new Rect(ToPoint(annotation.Points[0]), new Size(
+            annotation.TextWidth ?? Math.Max(1, text.WidthIncludingTrailingWhitespace),
+            Math.Max(annotation.TextHeight ?? annotation.Size, text.Height)));
+    }
+
     private static FormattedText FormatText(Annotation annotation, Brush brush, double? width)
     {
         var typeface = new Typeface(TextFont(annotation.Font), FontStyles.Normal,
@@ -163,7 +177,11 @@ internal static partial class AnnotationGraphics
         var text = new FormattedText(annotation.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             typeface, annotation.Size, brush, 1);
         if (width is { } constraint)
+        {
             text.MaxTextWidth = constraint;
+            if (annotation.Kind == AnnotationKind.Text || annotation.Bubble != SpeechBubbleShape.RoundedRectangle)
+                text.Trimming = TextTrimming.None;
+        }
         return text;
     }
 

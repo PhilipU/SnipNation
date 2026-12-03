@@ -484,7 +484,7 @@ public partial class EditorWindow : Window
         ApplyCropButton.IsEnabled = _cropSelection is not null && _anchor is null;
         if (_textEdit is { } text)
             _surface.SetView(Annotations, _textIndex, text with { Text = InlineText.Text }, _textIndex >= 0, _scale.ScaleX,
-                _cropSelection, showSelection: false);
+                _cropSelection, showSelection: false, showTextBoxHandles: text is { Kind: AnnotationKind.Text, TextWidth: not null });
         else
             _surface.SetView(Annotations, _selected, _preview, IsTransforming, _scale.ScaleX, _cropSelection);
     }

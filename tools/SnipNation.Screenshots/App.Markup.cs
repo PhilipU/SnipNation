@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Editor;
 using SnipNation.Imaging;
@@ -38,14 +40,10 @@ public partial class ScreenshotApp
         var select = (RadioButton)editor.FindName("SelectTool");
         var textTool = (RadioButton)editor.FindName("TextTool");
         var text = (TextBox)editor.FindName("InlineText");
+        VerifyBubbleShapes(editor, bubble, presets);
+        VerifyNumberGrip(number);
 
-        textTool.IsChecked = true;
-        await DragLeftMouse(surface, new Point(84, 358), new Point(288, 390));
-        if (!text.IsKeyboardFocused || text.TextWrapping != TextWrapping.Wrap ||
-            Math.Abs(text.Width - 204) > 2 || Math.Abs(text.FontSize - 32) > 2)
-            throw new InvalidOperationException("Dragging a text box did not focus it with the drawn width and font size.");
-        text.Text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
-        editor.FinishInlineText(apply: true);
+        await VerifyTextBoxResize(editor, surface, select, textTool, text, presets);
 
         await DragLeftMouse(surface, new Point(80, 175), new Point(80, 175));
         var numberGrip = ElementTransform.ConnectorHandle(number, 1)!.Value;
@@ -88,11 +86,89 @@ public partial class ScreenshotApp
         Click(editor, "SaveButton");
         editor.Close();
         var marks = CaptureStore.LoadEdits(speech).Annotations;
-        if (marks.Length != 5 || marks[2].TextWidth is not (> 202 and < 206) ||
+        if (marks.Length != 5 || marks[2] is not
+            { Text: "Consecteturadipiscing elit.", TextWidth: > 310, TextHeight: > 115, Size: > 30 and < 34, Transform: null } ||
             !marks[0].Points.Take(2).SequenceEqual(bubble.Points.Take(2)) || Math.Abs(marks[0].Points[2].X - 355) > 2 ||
             marks[1].Points is not [var marker, var target] || marker != number.Points[0] || Math.Abs(target.X - 150) > 2 ||
             marks[3].Kind != AnnotationKind.Eraser || marks[3].Argb != eraser.Argb ||
             marks[4] is not { Kind: AnnotationKind.SpeechBubble, Text: "Dolor sit amet." })
             throw new InvalidOperationException("The editor did not save the added markup and the moved connector tips.");
+        Console.WriteLine("Verified speech bubble shapes, numbering handle contrast, and text box resizing during and after editing.");
+    }
+
+    private static async Task VerifyTextBoxResize(EditorWindow editor, EditorSurface surface, RadioButton select,
+        RadioButton tool, TextBox text, ToolPresets presets)
+    {
+        var topLeft = new Point(84, 310);
+        var drawn = new Point(288, 342);
+        tool.IsChecked = true;
+        await DragLeftMouse(surface, topLeft, drawn);
+        if (!text.IsKeyboardFocused || text.TextWrapping != TextWrapping.Wrap ||
+            Math.Abs(text.Width - 204) > 2 || Math.Abs(text.FontSize - 32) > 2)
+            throw new InvalidOperationException("Dragging a text box did not focus it with the drawn width and font size.");
+
+        const string typed = "Consecteturadipiscing";
+        text.Text = typed;
+        var index = AnnotationPresetStore.IndexAt(0);
+        var template = (presets.Get(AnnotationKind.Text, index) with { Size = text.FontSize })
+            .CreateAnnotation(AnnotationKind.Text, [new(Canvas.GetLeft(text), Canvas.GetTop(text))], index, typed);
+        var box = template with { TextWidth = text.Width, TextHeight = text.MinHeight };
+        var bounds = AnnotationGraphics.TextBoxBounds(box);
+        var glyphs = AnnotationGraphics.CreateLocal(box).Bounds;
+        if (glyphs.Height <= text.FontSize * 1.5 || glyphs.Right > bounds.Right + 2)
+            throw new InvalidOperationException("A long word did not wrap inside the text box.");
+
+        var layout = (FrameworkElement)editor.FindName("ImageLayout");
+        var fontSize = text.FontSize;
+        await DragLeftMouse(layout, bounds.BottomRight, new Point(375, 418));
+        if (!text.IsKeyboardFocused || text.Text != typed || text.FontSize != fontSize || text.Width < 280 || text.MinHeight < 100)
+            throw new InvalidOperationException("The inline text box did not resize with its text, font, and focus intact.");
+
+        text.AppendText(" elit.");
+        box = box with { Text = text.Text, TextWidth = text.Width, TextHeight = text.MinHeight };
+        editor.FinishInlineText(apply: true);
+        select.IsChecked = true;
+        await DragLeftMouse(surface, topLeft + new Vector(15, 15), topLeft + new Vector(15, 15));
+        await DragLeftMouse(surface, AnnotationGraphics.TextBoxBounds(box).BottomRight, new Point(415, 435));
+    }
+
+    private static void VerifyBubbleShapes(EditorWindow owner, Annotation bubble, ToolPresets presets)
+    {
+        var styles = Enumerable.Range(0, AnnotationPresetStore.SlotCount)
+            .Select(position => presets.Get(AnnotationKind.SpeechBubble, AnnotationPresetStore.IndexAt(position))).ToArray();
+        if (!styles.Take(4).Select(style => style.Argb).SequenceEqual([0xFFDE3749u, 0xFF278747u, 0xFFFFCF22u, 0xFF2D70E8u]) ||
+            styles.Take(4).Any(style => style.Bubble != SpeechBubbleShape.RoundedRectangle) ||
+            !styles.Select(style => style.Bubble).ToHashSet().SetEquals(Enum.GetValues<SpeechBubbleShape>()))
+            throw new InvalidOperationException("The speech bubble presets did not offer all shapes after the simple color presets.");
+
+        var dialog = new AnnotationStyleDialog(owner, bubble);
+        var choices = (ComboBox)dialog.FindName("FrameShapeBox");
+        choices.SelectedItem = choices.Items.OfType<ComboBoxItem>().Single(item => item.Tag is SpeechBubbleShape.Star);
+        if (dialog.EditedAnnotation.Bubble != SpeechBubbleShape.Star || dialog.EditedAnnotation.Text != bubble.Text)
+            throw new InvalidOperationException("The speech bubble style dialog did not apply the selected shape.");
+        dialog.Close();
+
+        var areas = new HashSet<double>();
+        foreach (var shape in Enum.GetValues<SpeechBubbleShape>())
+        {
+            var sample = bubble with { Bubble = shape, Text = "" };
+            var outline = AnnotationGraphics.CreateLocal(sample).Children.OfType<GeometryDrawing>().First();
+            if (!areas.Add(outline.Geometry.GetArea()) || !outline.Geometry.FillContains(new Point(525, 210)) ||
+                !AnnotationGraphics.HitTest(sample, new Point(390, 263), 2))
+                throw new InvalidOperationException($"The empty {shape} bubble did not render a distinct body and movable tail.");
+        }
+    }
+
+    private static void VerifyNumberGrip(Annotation number)
+    {
+        var grip = ElementTransform.ConnectorHandle(number, 1);
+        var drawing = new DrawingGroup();
+        using (var context = drawing.Open())
+            ElementTransform.DrawHandles(context, number, 1);
+        var colors = drawing.Children.OfType<GeometryDrawing>()
+            .Where(item => item.Geometry is EllipseGeometry ellipse && ellipse.Center == grip)
+            .Select(item => (item.Pen?.Brush as SolidColorBrush)?.Color).ToHashSet();
+        if (!colors.Contains(Brand.ColorFor("Background")) || !colors.Contains(Brand.ColorFor("Foreground")))
+            throw new InvalidOperationException("The numbering connector handle did not have both light and dark outlines.");
     }
 }

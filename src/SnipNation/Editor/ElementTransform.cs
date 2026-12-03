@@ -20,7 +20,7 @@ internal enum ElementHandle
 
 internal static class ElementTransform
 {
-    internal static void DrawHandles(DrawingContext context, Annotation annotation, double zoom)
+    internal static void DrawHandles(DrawingContext context, Annotation annotation, double zoom, bool allowRotation = true)
     {
         var accent = Brand.BrushFor("AccentBrush");
         var outline = new Pen(Brand.BrushFor("PaneBrush"), 1.5 / zoom);
@@ -31,7 +31,10 @@ internal static class ElementTransform
                 ? new SolidColorBrush(Brand.ColorFor(AnnotationGraphics.IsLight(AnnotationGraphics.ToColor(annotation.Argb))
                     ? "Background" : "Foreground"))
                 : accent;
-            context.DrawEllipse(fill, outline, connector, 4.5 / zoom, 4.5 / zoom);
+            var dark = new Pen(new SolidColorBrush(Brand.ColorFor("Background")), 1.5 / zoom);
+            var light = new Pen(new SolidColorBrush(Brand.ColorFor("Foreground")), 1 / zoom);
+            context.DrawEllipse(fill, dark, connector, 5 / zoom, 5 / zoom);
+            context.DrawEllipse(null, light, connector, 3.5 / zoom, 3.5 / zoom);
         }
         if (annotation.Kind is AnnotationKind.Arrow or AnnotationKind.Line)
         {
@@ -48,8 +51,6 @@ internal static class ElementTransform
         var line = new Pen(accent, 1.5 / zoom);
         var corners = Corners(bounds);
         placement.Transform(corners);
-        var middle = corners[0] + (corners[1] - corners[0]) / 2;
-        var rotate = RotationHandle(corners, zoom);
         var frame = new StreamGeometry();
         using (var geometry = frame.Open())
         {
@@ -58,16 +59,21 @@ internal static class ElementTransform
         }
         context.DrawGeometry(null, new Pen(outline.Brush, 3 / zoom), frame);
         context.DrawGeometry(null, line, frame);
-        context.DrawLine(line, middle, rotate);
         foreach (var corner in corners)
             DrawGrip(context, corner, radius, accent, outline);
-        context.DrawEllipse(accent, outline, rotate, radius, radius);
+        if (allowRotation)
+        {
+            var middle = corners[0] + (corners[1] - corners[0]) / 2;
+            var rotate = RotationHandle(corners, zoom);
+            context.DrawLine(line, middle, rotate);
+            context.DrawEllipse(accent, outline, rotate, radius, radius);
+        }
     }
 
     internal static void DrawGrip(DrawingContext context, Point center, double radius, Brush fill, Pen outline) =>
         context.DrawRectangle(fill, outline, new Rect(center.X - radius, center.Y - radius, 2 * radius, 2 * radius));
 
-    internal static ElementHandle? HitHandle(Annotation annotation, Point cursor, double zoom)
+    internal static ElementHandle? HitHandle(Annotation annotation, Point cursor, double zoom, bool allowRotation = true)
     {
         var tolerance = 8 / zoom;
         if (ConnectorHandle(annotation, zoom) is { } connector && (cursor - connector).Length <= tolerance)
@@ -88,7 +94,7 @@ internal static class ElementTransform
 
         var corners = Corners(bounds);
         placement.Transform(corners);
-        if ((cursor - RotationHandle(corners, zoom)).Length <= tolerance)
+        if (allowRotation && (cursor - RotationHandle(corners, zoom)).Length <= tolerance)
             return ElementHandle.Rotate;
 
         ElementHandle? nearest = null;
@@ -161,7 +167,7 @@ internal static class ElementTransform
         var extent = diagonal + (inverse.Transform(cursor) - inverse.Transform(start));
         var minimumX = Math.Min(bounds.Width, inverse.Transform(new Vector(1, 0)).Length);
         var minimumY = Math.Min(bounds.Height, inverse.Transform(new Vector(0, 1)).Length);
-        if (keepAspect)
+        if (keepAspect && annotation.Kind != AnnotationKind.Text)
             extent = diagonal * Math.Max(Math.Max(minimumX / bounds.Width, minimumY / bounds.Height),
                 Vector.Multiply(diagonal, extent) / diagonal.LengthSquared);
 
@@ -169,6 +175,14 @@ internal static class ElementTransform
         var signY = Math.Sign(diagonal.Y);
         var width = Math.Max(minimumX, extent.X * signX);
         var height = Math.Max(minimumY, extent.Y * signY);
+        if (annotation.Kind == AnnotationKind.Text)
+        {
+            width = Math.Clamp(width, 1, int.MaxValue);
+            var box = annotation with { TextWidth = width, TextHeight = Math.Clamp(height, 1, int.MaxValue) };
+            var x = signX > 0 ? fixedCorner.X : fixedCorner.X - width;
+            var y = signY > 0 ? fixedCorner.Y : fixedCorner.Y - AnnotationGraphics.TextBoxBounds(box).Height;
+            return box with { Points = [new(x, y)] };
+        }
         if (image is not null)
         {
             var center = placement.Transform(fixedCorner + new Vector(width * signX / 2, height * signY / 2));
@@ -198,8 +212,12 @@ internal static class ElementTransform
             return (AnnotationGraphics.ImageBounds(annotation), rotation);
         }
 
-        var bounds = annotation.Kind == AnnotationKind.SpeechBubble
-            ? AnnotationGraphics.BubbleBody(annotation) : AnnotationGraphics.CreateLocal(annotation).Bounds;
+        var bounds = annotation.Kind switch
+        {
+            AnnotationKind.Text => AnnotationGraphics.TextBoxBounds(annotation),
+            AnnotationKind.SpeechBubble => AnnotationGraphics.BubbleBody(annotation),
+            _ => AnnotationGraphics.CreateLocal(annotation).Bounds
+        };
         if (!bounds.IsEmpty)
             bounds.Inflate(Math.Max(0, (1 - bounds.Width) / 2), Math.Max(0, (1 - bounds.Height) / 2));
         return (bounds, placement);

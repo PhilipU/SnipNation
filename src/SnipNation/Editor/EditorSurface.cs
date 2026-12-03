@@ -18,6 +18,7 @@ internal sealed class EditorSurface : FrameworkElement
     private int _selection = -1;
     private bool _moving;
     private bool _showSelection;
+    private bool _showTextBoxHandles;
     private double _zoom = 1;
     private PixelRect? _cropSelection;
 
@@ -41,27 +42,33 @@ internal sealed class EditorSurface : FrameworkElement
     }
 
     internal void SetView(IReadOnlyList<Annotation> annotations, int selection, Annotation? preview, bool moving, double zoom,
-        PixelRect? cropSelection, bool showSelection = true)
+        PixelRect? cropSelection, bool showSelection = true, bool showTextBoxHandles = false)
     {
         _annotations = annotations;
         _selection = selection;
         _preview = preview;
         _moving = moving;
         _showSelection = showSelection;
+        _showTextBoxHandles = showTextBoxHandles;
         _zoom = zoom;
         _cropSelection = cropSelection;
-        ClipToBounds = cropSelection is null && (selection < 0 || !showSelection);
+        ClipToBounds = cropSelection is null && !showTextBoxHandles && (selection < 0 || !showSelection);
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext context)
     {
         Images.Draw(context, _image, new Size(Width, Height), VisibleAnnotations());
-        if (_preview is { Kind: AnnotationKind.Text, TextWidth: { } width, Text.Length: 0 } text)
+        if (_preview is { Kind: AnnotationKind.Text, TextWidth: { } width } text)
         {
-            var origin = text.Points[0];
-            var outline = new Pen((Brush)GetValue(HandleBrushProperty), 1.5 / _zoom) { DashStyle = DashStyles.Dash };
-            context.DrawRectangle(null, outline, new Rect(origin.X, origin.Y, width, text.Size));
+            if (_showTextBoxHandles)
+                ElementTransform.DrawHandles(context, text, _zoom, allowRotation: false);
+            else if (text.Text.Length == 0)
+            {
+                var origin = text.Points[0];
+                var outline = new Pen((Brush)GetValue(HandleBrushProperty), 1.5 / _zoom) { DashStyle = DashStyles.Dash };
+                context.DrawRectangle(null, outline, new Rect(origin.X, origin.Y, width, text.Size));
+            }
         }
         if (_cropSelection is { } crop)
         {

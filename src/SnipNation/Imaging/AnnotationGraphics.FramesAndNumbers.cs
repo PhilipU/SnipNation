@@ -28,7 +28,7 @@ internal static partial class AnnotationGraphics
         context.DrawGeometry(null, pen, frame);
     }
 
-    private static Geometry CloudOutline(Rect bounds)
+    private static Geometry CloudOutline(Rect bounds, bool isFilled = false)
     {
         const int lobes = 12;
         const double start = -Math.PI / 2;
@@ -37,7 +37,7 @@ internal static partial class AnnotationGraphics
         var outline = new StreamGeometry();
         using (var curve = outline.Open())
         {
-            curve.BeginFigure(AtAngle(start, 0.80), isFilled: false, isClosed: true);
+            curve.BeginFigure(AtAngle(start, 0.80), isFilled, isClosed: true);
             for (var index = 0; index < lobes; index++)
             {
                 var angle = start + index * step;

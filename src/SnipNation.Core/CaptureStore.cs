@@ -36,6 +36,7 @@ public sealed class CaptureStore(string root)
             new JsonStringEnumConverter<ArrowheadStyle>(),
             new JsonStringEnumConverter<AnnotationFont>(),
             new JsonStringEnumConverter<FrameShape>(),
+            new JsonStringEnumConverter<SpeechBubbleShape>(),
             new JsonStringEnumConverter<NumberShape>(),
             new JsonStringEnumConverter<ConnectorStyle>(),
             new JsonStringEnumConverter<ObscureFilter>(),
@@ -211,6 +212,7 @@ public sealed class CaptureStore(string root)
             !annotation.Style.IsValidFor(annotation.Kind) || annotation.PresetIndex is < 0 or >= AnnotationPresetStore.SlotCount ||
             (annotation.Image is not null && annotation.Kind != AnnotationKind.Image) ||
             (annotation.TextWidth is { } width && (annotation.Kind != AnnotationKind.Text || !(width is >= 1 and <= int.MaxValue))) ||
+            (annotation.TextHeight is { } height && (annotation.TextWidth is null || !(height is >= 1 and <= int.MaxValue))) ||
             annotation.Transform is { IsValid: false } ||
             annotation.Points.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)))
             return false;

@@ -43,7 +43,7 @@ public partial class ScreenshotApp
         var buttons = (UniformGrid)editor.FindName("PresetButtons");
         ((Button)buttons.Children[textPosition]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         editor.StartInlineText(presets.Get(AnnotationKind.Text, textPreset)
-            .CreateAnnotation(AnnotationKind.Text, [new(63, 384)], textPreset));
+            .CreateAnnotation(AnnotationKind.Text, [new(63, 364)], textPreset) with { TextWidth = 430, TextHeight = 60 });
         var text = (TextBox)editor.FindName("InlineText");
         text.Text = "Summarize this section.";
         text.CaretIndex = text.Text.Length;

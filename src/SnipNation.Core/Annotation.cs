@@ -53,6 +53,15 @@ public enum FrameShape
     Ellipse
 }
 
+public enum SpeechBubbleShape
+{
+    RoundedRectangle,
+    Oval,
+    Cloud,
+    Burst,
+    Star
+}
+
 public enum NumberShape
 {
     Circle,
@@ -116,17 +125,19 @@ public sealed record AnnotationStyle(uint Argb, double Size, StrokePattern Patte
     AnnotationFont Font = AnnotationFont.SansSerif, bool Outline = false, FrameShape Frame = FrameShape.Rectangle,
     NumberShape Marker = NumberShape.Circle, ConnectorStyle Connector = ConnectorStyle.Straight,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] SpeechBubbleShape Bubble = SpeechBubbleShape.RoundedRectangle)
 {
     internal bool IsValidFor(AnnotationKind kind) => double.IsFinite(Size) && Size > 0 && Enum.IsDefined(Pattern) &&
         Enum.IsDefined(Arrowhead) && Enum.IsDefined(Font) && Enum.IsDefined(Frame) &&
         Enum.IsDefined(Marker) && Enum.IsDefined(Connector) && Enum.IsDefined(Filter) &&
+        Enum.IsDefined(Bubble) && (kind == AnnotationKind.SpeechBubble || Bubble == SpeechBubbleShape.RoundedRectangle) &&
         (kind == AnnotationKind.Control ? Control is { IsValid: true } : Control is null);
 
     public Annotation CreateAnnotation(AnnotationKind kind, ImagePoint[] points, int? presetIndex = null, string text = "",
         int number = 0) =>
         new(kind, points, Argb, Size, text, Pattern, Arrowhead, Bold, presetIndex, Font, Outline, Frame, Marker, Connector,
-            number, Filter: Filter, Control: Control);
+            number, Filter: Filter, Control: Control, Bubble: Bubble);
 }
 
 public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint Argb, double Size, string Text = "",
@@ -138,9 +149,11 @@ public sealed record Annotation(AnnotationKind Kind, ImagePoint[] Points, uint A
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AnnotationTransform? Transform = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TextWidth = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TextWidth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? TextHeight = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] SpeechBubbleShape Bubble = SpeechBubbleShape.RoundedRectangle)
 {
-    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter, Control);
+    public AnnotationStyle Style => new(Argb, Size, Pattern, Arrowhead, Bold, Font, Outline, Frame, Marker, Connector, Filter, Control, Bubble);
 
     public Annotation Offset(double x, double y) => Transform is { } matrix
         ? this with { Transform = matrix with { X = matrix.X + x, Y = matrix.Y + y } }
