@@ -13,8 +13,9 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <ContextMenu x:Key="GallerySettingsMenu" x:Shared="False">
-            <MenuItem Header="Settings" Click="SettingsClicked" />
+        <ContextMenu x:Key="ScreenshotMenu">
+            <MenuItem Header="Edit" Click="EditClicked" />
+            <MenuItem Header="Copy" Click="CopyClicked" />
         </ContextMenu>
         <Style x:Key="GalleryIconButton" TargetType="Button" BasedOn="{StaticResource EditorIconButton}">
             <Setter Property="Width" Value="31" />
@@ -32,7 +33,9 @@
         </Style>
     </Window.Resources>
     <Window.ContextMenu>
-        <StaticResource ResourceKey="GallerySettingsMenu" />
+        <ContextMenu>
+            <MenuItem Header="Settings" Click="SettingsClicked" />
+        </ContextMenu>
     </Window.ContextMenu>
     <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="1" CornerRadius="12" Padding="12">
@@ -62,7 +65,6 @@
                      Padding="0" AutomationProperties.Name="Recent screenshots"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      MouseDoubleClick="PreviewDoubleClick" PreviewMouseRightButtonDown="PreviewRightClick"
-                     ContextMenuOpening="PreviewMenuOpening"
                      PreviewMouseWheel="ZoomThumbnails" PreviewMouseLeftButtonDown="BeginThumbnailDrag"
                      PreviewMouseMove="MoveThumbnailDrag">
                 <ListBox.ItemsPanel>
@@ -73,6 +75,7 @@
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                         <Setter Property="Padding" Value="3" />
+                        <Setter Property="ContextMenu" Value="{StaticResource ScreenshotMenu}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
                     </Style>
                 </ListBox.ItemContainerStyle>
@@ -86,12 +89,6 @@
                         </Border>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
-                <ListBox.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Edit" Click="EditClicked" />
-                        <MenuItem Header="Copy" Click="CopyClicked" />
-                    </ContextMenu>
-                </ListBox.ContextMenu>
             </ListBox>
             <TextBlock Grid.Row="1" Text="No screenshots yet" VerticalAlignment="Center"
                        HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource MutedInkBrush}">

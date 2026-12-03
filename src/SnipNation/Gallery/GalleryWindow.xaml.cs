@@ -25,7 +25,6 @@ public partial class GalleryWindow : Window
     private readonly NativeMethods.HookCallback _mouse;
     private readonly string _runningVersion;
     private readonly ContextMenu _screenshotMenu;
-    private readonly ContextMenu _settingsMenu;
     private readonly DispatcherTimer _dismiss = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private nint _mouseHook;
     private int _insideButtonUp;
@@ -46,8 +45,7 @@ public partial class GalleryWindow : Window
         _mouse = TrackOutsideClick;
         _dismiss.Tick += DismissAfterRelease;
         InitializeComponent();
-        _screenshotMenu = PreviewList.ContextMenu;
-        _settingsMenu = (ContextMenu)FindResource("GallerySettingsMenu");
+        _screenshotMenu = (ContextMenu)FindResource("ScreenshotMenu");
         PreviewList.ItemsSource = _items;
         IsVisibleChanged += (_, _) =>
         {
@@ -242,7 +240,7 @@ public partial class GalleryWindow : Window
     {
         var target = NativeMethods.TopLevelWindowAt(Marshal.PtrToStructure<NativeMethods.NativePoint>(data));
         return target != Handle &&
-            !IsMenuWindow(ContextMenu, target) && !IsMenuWindow(PreviewList.ContextMenu, target);
+            !IsMenuWindow(ContextMenu, target) && !IsMenuWindow(_screenshotMenu, target);
     }
 
     private static bool IsMenuWindow(ContextMenu menu, nint target) =>
@@ -376,20 +374,8 @@ public partial class GalleryWindow : Window
         }
     }
 
-    private void PreviewRightClick(object sender, MouseButtonEventArgs e)
-    {
+    private void PreviewRightClick(object sender, MouseButtonEventArgs e) =>
         PreviewList.SelectedItem = ItemFromEvent(e);
-        ChoosePreviewMenu();
-    }
-
-    private void PreviewMenuOpening(object sender, ContextMenuEventArgs e)
-    {
-        if (e.CursorLeft == -1 && e.CursorTop == -1)
-            ChoosePreviewMenu();
-    }
-
-    private void ChoosePreviewMenu() =>
-        PreviewList.ContextMenu = PreviewList.SelectedItem is GalleryItem ? _screenshotMenu : _settingsMenu;
 
     private void ZoomThumbnails(object sender, MouseWheelEventArgs e)
     {

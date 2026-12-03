@@ -542,7 +542,7 @@ public partial class ScreenshotApp
         gallery.CaptureRequested += () => captureRequested = true;
         gallery.EditRequested += capture => selected = capture;
         list.SelectedIndex = list.Items.Count - 1;
-        ((MenuItem)list.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ((MenuItem)((ContextMenu)gallery.FindResource("ScreenshotMenu")).Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(gallery, "SettingsButton");
         Click(gallery, "OpenImageButton");
         Click(gallery, "CheckUpdatesButton");
@@ -704,7 +704,7 @@ public partial class ScreenshotApp
             var list = (ListBox)gallery.FindName("PreviewList");
             await VerifyGalleryControls(gallery, list);
             list.SelectedIndex = 0;
-            var menu = list.ContextMenu;
+            var menu = (ContextMenu)gallery.FindResource("ScreenshotMenu");
             menu.PlacementTarget = list;
             menu.Placement = PlacementMode.Center;
             menu.IsOpen = true;
@@ -816,14 +816,14 @@ public partial class ScreenshotApp
     {
         list.UpdateLayout();
         var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
-        var screenshotMenu = list.ContextMenu;
+        var screenshotMenu = tile.ContextMenu;
         var requested = false;
         gallery.SettingsRequested += () => requested = true;
         list.SelectedIndex = 0;
         await ClickCanvas(list, new Point(list.ActualWidth / 2, list.ActualHeight - 18), right: true);
-        await WaitFor(() => list.ContextMenu.IsOpen, "The gallery did not open a menu for an empty area.");
-        var settings = list.ContextMenu;
-        if (list.SelectedIndex >= 0 || settings.Items.Count != 1 || settings.Items[0] is not MenuItem { Header: "Settings" } entry)
+        var settings = gallery.ContextMenu;
+        await WaitFor(() => settings.IsOpen, "The gallery did not open a menu for an empty area.");
+        if (settings.Items.Count != 1 || settings.Items[0] is not MenuItem { Header: "Settings" } entry)
             throw new InvalidOperationException("The empty gallery area did not show a Settings-only menu.");
         entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         if (!requested)
@@ -832,6 +832,8 @@ public partial class ScreenshotApp
 
         await ClickCanvas(tile, new Point(tile.ActualWidth / 2, tile.ActualHeight / 2), right: true);
         await WaitFor(() => screenshotMenu.IsOpen, "The gallery did not restore the screenshot menu on a thumbnail.");
+        if (list.SelectedIndex != 0)
+            throw new InvalidOperationException("The screenshot menu did not select its thumbnail.");
         screenshotMenu.IsOpen = false;
         tile.Focus();
         try
