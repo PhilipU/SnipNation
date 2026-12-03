@@ -61,9 +61,21 @@ public partial class ScreenshotApp
         await DragLeftMouse(surface, new Point(425, 344), new Point(650, 400));
         if (!text.IsKeyboardFocused)
             throw new InvalidOperationException("Placing a Speech Bubble did not focus its inline text editor.");
+        await DragLeftMouse(surface, new Point(390, 320), new Point(390, 320));
+        Click(editor, "SaveButton");
+        if (select.IsChecked != true || CaptureStore.LoadEdits(speech).Annotations.LastOrDefault() is not
+            { Kind: AnnotationKind.SpeechBubble, Text: "" })
+            throw new InvalidOperationException("Clicking away did not preserve the empty speech bubble.");
+
+        var bubbleCenter = new Point(480, 370);
+        await ClickCanvas(surface, bubbleCenter);
+        await ClickCanvas(surface, bubbleCenter);
+        if (!text.IsKeyboardFocused)
+            throw new InvalidOperationException("Double-clicking the empty speech bubble did not reopen its text editor.");
         text.Text = "Dolor sit amet.";
         editor.FinishInlineText(apply: true);
 
+        bubbleTool.IsChecked = true;
         bubbleTool.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         var picker = (FrameworkElement)editor.FindName("PresetPanel");
         if (!picker.IsVisible)

@@ -72,7 +72,8 @@ public partial class EditorWindow
         var text = InlineText.Text.TrimEnd();
         _textEdit = null;
         InlineText.Visibility = Visibility.Collapsed;
-        if (apply && text.Length > 0 && text != annotation.Text)
+        if (apply && (text.Length > 0 || annotation.Kind == AnnotationKind.SpeechBubble) &&
+            (_textIndex < 0 || text != annotation.Text))
         {
             var edited = annotation with { Text = text };
             if (_textIndex < 0)
