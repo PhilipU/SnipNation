@@ -156,6 +156,9 @@ public partial class ScreenshotApp : Application
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
             await VerifyGalleryDrop(text, store.DirectoryPath);
             await VerifyImageFileDrops(firstPage, store, presets);
+            VerifyExternalImageSaving(firstPage,
+                Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "External files")).FullName, presets);
+            await VerifyLiveElementStyle(firstPage, store, presets);
             await VerifyGalleryDismissal(drawing);
         }
         SaveLightEditor(guides, presets, output);

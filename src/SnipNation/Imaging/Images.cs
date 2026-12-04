@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -61,28 +62,82 @@ internal static class Images
         return (dominant?.First() ?? 0xFFFFFFFFu) | 0xFF000000u;
     }
 
-    internal static async Task<CaptureFile?> ImportFromDialogAsync(Window owner, CaptureStore store)
+    internal static string? PickFile(Window owner)
     {
         var dialog = new OpenFileDialog
         {
             Title = "Open image",
             Filter = "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.avif|All files|*.*"
         };
-        if (dialog.ShowDialog(owner) != true)
-            return null;
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
 
+    internal static async Task<ExternalImage?> OpenExternalAsync(Window owner, string path)
+    {
         try
         {
-            return await Task.Run(() => Import(dialog.FileName, store));
+            return await Task.Run(() => ReadExternal(path));
         }
         catch (Exception error) when (IsFileError(error) || error is ArgumentException)
         {
             Trace.TraceWarning("Open image: {0}", error.Message);
+            var message = error is NotSupportedException
+                ? "This image cannot be edited in place. Drag it into the gallery to edit a copy."
+                : "Could not open the image.";
             if (owner.IsVisible)
-                MessageBox.Show(owner, "Could not open the image.", "SnipNation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(owner, message, "SnipNation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else
+                MessageBox.Show(message, "SnipNation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
     }
+
+    internal static ExternalImage ReadExternal(string path)
+    {
+        using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count != 1 || (decoder is PngBitmapDecoder && IsAnimatedPng(stream)))
+            throw new NotSupportedException("In-place editing requires a single-frame image.");
+
+        var format = decoder.CodecInfo.ContainerFormat;
+        try
+        {
+            _ = BitmapEncoder.Create(format).CodecInfo;
+        }
+        catch (Exception error) when (IsFileError(error) || error is ArgumentException or InvalidOperationException)
+        {
+            throw new NotSupportedException("This format does not have an available encoder.", error);
+        }
+        var bitmap = decoder.Frames[0];
+        bitmap.Freeze();
+        return new ExternalImage(path, bitmap, format);
+    }
+
+    private static bool IsAnimatedPng(Stream stream)
+    {
+        // The Windows PNG decoder can expose only the first frame of an animated PNG.
+        stream.Position = 8;
+        Span<byte> header = stackalloc byte[8];
+        while (stream.Position <= stream.Length - header.Length)
+        {
+            stream.ReadExactly(header);
+            if (header[4..].SequenceEqual("acTL"u8))
+                return true;
+            if (header[4..].SequenceEqual("IDAT"u8))
+                break;
+            stream.Seek(BinaryPrimitives.ReadUInt32BigEndian(header) + 4L, SeekOrigin.Current);
+        }
+        return false;
+    }
+
+    internal static void SaveExternal(ExternalImage image, BitmapSource rendered) =>
+        CaptureStore.WriteFile(image.Path, stream =>
+        {
+            var encoder = BitmapEncoder.Create(image.Format);
+            if (encoder is JpegBitmapEncoder jpeg)
+                jpeg.QualityLevel = 92;
+            Encode(rendered, stream, encoder);
+        });
 
     internal static BitmapSource? ReadClipboardImage()
     {
@@ -274,3 +329,5 @@ internal static class Images
         error is IOException or UnauthorizedAccessException or InvalidDataException or
             JsonException or FormatException or NotSupportedException or ExternalException;
 }
+
+internal sealed record ExternalImage(string Path, BitmapSource Bitmap, Guid Format);

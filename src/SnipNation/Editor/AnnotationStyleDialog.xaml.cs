@@ -125,8 +125,7 @@ public partial class AnnotationStyleDialog : Window
                 opacity => annotation.Style with { Argb = (annotation.Argb & 0x00FFFFFF) | ((uint)opacity << 24) });
         BoldBox.IsChecked = annotation.Bold;
         OutlineBox.IsChecked = annotation.Outline;
-        Number = annotation.Number;
-        NumberBox.Text = Number.ToString(CultureInfo.InvariantCulture);
+        NumberBox.Text = annotation.Number.ToString(CultureInfo.InvariantCulture);
 
         _ready = true;
         RefreshPreview();
@@ -135,8 +134,10 @@ public partial class AnnotationStyleDialog : Window
             annotation.Image is null ? (Control)ColorBox : ImageBorderBox).Focus();
     }
 
+    internal event Action<Annotation>? PreviewChanged;
+
     internal bool SaveAsDefault => DefaultBox.IsChecked == true && DefaultBox.IsEnabled;
-    internal int Number { get; private set; }
+    internal int Number => TryReadNumber(out var number) ? number : _annotation.Number;
 
     internal Annotation EditedAnnotation
     {
@@ -188,15 +189,11 @@ public partial class AnnotationStyleDialog : Window
             SizeBox.Focus();
             return;
         }
-        if (_annotation.Kind == AnnotationKind.Number)
+        if (_annotation.Kind == AnnotationKind.Number && !TryReadNumber(out _))
         {
-            if (!TryReadNumber(out var number))
-            {
-                NumberError.Visibility = Visibility.Visible;
-                NumberBox.Focus();
-                return;
-            }
-            Number = number;
+            NumberError.Visibility = Visibility.Visible;
+            NumberBox.Focus();
+            return;
         }
         if (ControlPercentRow.Visibility == Visibility.Visible && !TryReadControlPercent(out _))
         {
@@ -214,6 +211,7 @@ public partial class AnnotationStyleDialog : Window
         if (TryReadSize(out _))
             SizeError.Visibility = Visibility.Collapsed;
         RefreshPreview();
+        PreviewChanged?.Invoke(EditedAnnotation);
     }
 
     private bool TryReadSize(out double size)
