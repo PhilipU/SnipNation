@@ -33,6 +33,7 @@ public partial class ScreenshotApp
         var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
         ShowForScreenshot(editor, activate: true);
         VerifyObscureOptions(editor, pixelate);
+        VerifyPresetScaling(store.DirectoryPath);
         if (testInput)
             await VerifyZoomShortcuts(editor);
         const int textPosition = 8;
@@ -406,16 +407,38 @@ public partial class ScreenshotApp
     {
         var dialog = new AnnotationStyleDialog(owner, pixelate);
         var filter = (ComboBox)dialog.FindName("FilterBox");
-        var strength = (ComboBox)dialog.FindName("SizeBox");
-        var strengths = strength.Items.OfType<ComboBoxItem>().Select(item => (double)item.Tag).ToArray();
+        var strength = (TextBox)dialog.FindName("SizeBox");
         if (((FrameworkElement)dialog.FindName("ColorRow")).Visibility != Visibility.Collapsed ||
-            !filter.Items.OfType<ComboBoxItem>().Select(item => (ObscureFilter)item.Tag).SequenceEqual(ToolPresets.FilterChoices) ||
-            !strengths.Take(3).SequenceEqual(new double[] { 1, 2, 3 }))
-            throw new InvalidOperationException("Obscure settings did not offer filter previews and strengths starting at one pixel.");
-        strength.SelectedIndex = 0;
-        if (dialog.EditedAnnotation is not { Filter: ObscureFilter.Pixelate, Size: 1 })
-            throw new InvalidOperationException("The smallest strength could not be applied.");
+            !filter.Items.OfType<ComboBoxItem>().Select(item => (ObscureFilter)item.Tag).SequenceEqual(ToolPresets.FilterChoices))
+            throw new InvalidOperationException("Obscure settings did not offer filter previews.");
+        foreach (var size in new[] { 0, 1, 719, 1000 })
+        {
+            strength.Text = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (dialog.EditedAnnotation is not { Filter: ObscureFilter.Pixelate } edited || edited.Size != size)
+                throw new InvalidOperationException("A custom obscure strength could not be applied.");
+        }
+        strength.Text = "1001";
+        Click(dialog, "ApplyStyleButton");
+        if (((FrameworkElement)dialog.FindName("SizeError")).Visibility != Visibility.Visible)
+            throw new InvalidOperationException("An out-of-range pixel size was accepted.");
         dialog.Close();
+    }
+
+    private static void VerifyPresetScaling(string folder)
+    {
+        var presets = new ToolPresets(Path.Combine(folder, "Scaling presets"));
+        const int index = 0;
+        var preset = presets.Get(AnnotationKind.Arrow, index);
+        var small = presets.ForImage(AnnotationKind.Arrow, index, 960, 540);
+        var hd = presets.ForImage(AnnotationKind.Arrow, index, 1920, 1080);
+        var uhd = presets.ForImage(AnnotationKind.Arrow, index, 3840, 2160);
+        if (!(small.Size < hd.Size && hd.Size == preset.Size && uhd.Size == 2 * hd.Size) || uhd.Argb != hd.Argb)
+            throw new InvalidOperationException("The image sizes did not scale the preset width without changing its style.");
+
+        presets.Save(AnnotationKind.Arrow, index, preset with { Size = 24, ReferenceScale = ToolPresets.ImageScale(3840, 2160) });
+        if (presets.ForImage(AnnotationKind.Arrow, index, 3840, 2160).Size != 24 ||
+            presets.ForImage(AnnotationKind.Arrow, index, 1920, 1080).Size != 12)
+            throw new InvalidOperationException("A customized size was not kept at its original resolution and scaled elsewhere.");
     }
 
     private static async Task DragCropCorner(EditorSurface surface)
@@ -894,6 +917,33 @@ public partial class ScreenshotApp
         }
     }
 
+    private static async Task<PixelRect?> CaptureClick(DesktopSnapshot snapshot, bool doubleClick = false, PixelRect? expectedOutline = null)
+    {
+        using var session = new CaptureSession(snapshot, Current.Dispatcher);
+        var capture = session.Show();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (expectedOutline is { } expected)
+        {
+            var deadline = Environment.TickCount64 + 5000;
+            while (session.Highlight != expected)
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException($"The capture outline was {session.Highlight}, expected {expected}.");
+                await Task.Delay(20);
+            }
+        }
+        ClickMouse();
+        if (doubleClick)
+            ClickMouse();
+        return await capture.WaitAsync(TimeSpan.FromSeconds(8));
+
+        static void ClickMouse()
+        {
+            mouse_event(0x0002, 0, 0, 0, 0);
+            mouse_event(0x0004, 0, 0, 0, 0);
+        }
+    }
+
     private static async Task VerifyMonitorClicks()
     {
         var desktop = DesktopSnapshot.Take().Frames[0];
@@ -909,10 +959,10 @@ public partial class ScreenshotApp
             if (!SetCursorPos(right.X + right.Width / 2, right.Y + right.Height / 2))
                 throw new InvalidOperationException("Could not move the cursor to test monitor capture.");
 
-            if (await CaptureClick(doubleClick: false) != right)
+            if (await CaptureClick(snapshot) != right)
                 throw new InvalidOperationException("A single click did not capture just the monitor under the pointer.");
             await Task.Delay(TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()));
-            if (await CaptureClick(doubleClick: true) != bounds)
+            if (await CaptureClick(snapshot, doubleClick: true) != bounds)
                 throw new InvalidOperationException("A double-click did not capture both monitors in one rectangle.");
         }
         finally
@@ -922,22 +972,6 @@ public partial class ScreenshotApp
         }
         Console.WriteLine("Verified single-click monitor capture and double-click desktop capture.");
 
-        async Task<PixelRect?> CaptureClick(bool doubleClick)
-        {
-            using var session = new CaptureSession(snapshot, Current.Dispatcher);
-            var capture = session.Show();
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            ClickMouse();
-            if (doubleClick)
-                ClickMouse();
-            return await capture.WaitAsync(TimeSpan.FromSeconds(8));
-        }
-
-        static void ClickMouse()
-        {
-            mouse_event(0x0002, 0, 0, 0, 0);
-            mouse_event(0x0004, 0, 0, 0, 0);
-        }
     }
 
     private static async Task VerifyPrintScreen()

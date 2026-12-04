@@ -67,8 +67,10 @@
             </DockPanel>
             <DockPanel x:Name="SizeRow" Style="{StaticResource FieldRow}">
                 <Label x:Name="SizeLabel" Content="Width" Target="{Binding ElementName=SizeBox}" />
-                <ComboBox x:Name="SizeBox" SelectionChanged="StyleChanged" />
+                <TextBox x:Name="SizeBox" MinHeight="30" VerticalContentAlignment="Center" TextChanged="StyleChanged" />
             </DockPanel>
+            <TextBlock x:Name="SizeError" Text="Enter a whole number from 0 to 1,000 pixels." Visibility="Collapsed"
+                       Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
             <DockPanel x:Name="ArrowShapeRow" Style="{StaticResource FieldRow}">
                 <Label Content="Arrow shape" Target="{Binding ElementName=ArrowShapeBox}" />
                 <ComboBox x:Name="ArrowShapeBox" SelectionChanged="StyleChanged" />

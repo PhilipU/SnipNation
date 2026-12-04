@@ -7,6 +7,27 @@ namespace SnipNation.Gallery;
 
 public partial class GalleryWindow
 {
+    internal event Func<string[], bool>? ImportImagesRequested;
+
+    private void ImageDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = !IsDragging && Images.CanDropFiles(e) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void DropImages(object sender, DragEventArgs e)
+    {
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+        if (IsDragging || Images.DroppedFiles(e) is not { Length: > 0 } files)
+            return;
+
+        Activate();
+        CancelDismissal();
+        if (ImportImagesRequested?.Invoke(files) == true)
+            e.Effects = DragDropEffects.Copy;
+    }
+
     private GalleryItem? _dragItem;
     private Point _dragStart;
 

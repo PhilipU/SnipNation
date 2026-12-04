@@ -58,7 +58,7 @@ internal static partial class AnnotationGraphics
         var ink = new SolidColorBrush(Brand.ColorFor(IsLight(brush.Color) ? "Background" : "Foreground"));
         var typeface = new Typeface(Brand.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         var label = new FormattedText(annotation.Number.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentUICulture,
-            FlowDirection.LeftToRight, typeface, annotation.Size * 0.57, ink, 1);
+            FlowDirection.LeftToRight, typeface, annotation.Size == 0 ? 1 : annotation.Size * 0.57, ink, 1);
         var padding = annotation.Marker == NumberShape.Diamond ? 0.73 : 0.42;
         var diameter = Math.Max(annotation.Size, label.Width + annotation.Size * padding);
         var width = annotation.Marker == NumberShape.Pill ? Math.Max(diameter, annotation.Size * 1.6) : diameter;

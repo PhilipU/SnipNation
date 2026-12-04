@@ -24,15 +24,19 @@ public partial class EditorWindow
         {
             if (!dragged)
                 return style.CreateAnnotation(kind, [start], _activePreset);
-            style = style with { Size = bounds.Height };
+            style = style with
+            {
+                Size = Math.Min(AnnotationStyle.MaximumSize, Math.Round(bounds.Height, MidpointRounding.AwayFromZero))
+            };
             return style.CreateAnnotation(kind, [new(bounds.X, bounds.Y)], _activePreset) with
                 { TextWidth = bounds.Width, TextHeight = bounds.Height };
         }
 
         if (!dragged)
         {
-            var width = Math.Min(_image.PixelWidth, 168);
-            var height = Math.Min(_image.PixelHeight, 56);
+            var scale = ToolPresets.ImageScale(_image.PixelWidth, _image.PixelHeight);
+            var width = Math.Min(_image.PixelWidth, 168 * scale);
+            var height = Math.Min(_image.PixelHeight, 56 * scale);
             bounds = new Rect(Math.Min(start.X, _image.PixelWidth - width),
                 Math.Min(start.Y, _image.PixelHeight - height), width, height);
         }
@@ -47,7 +51,7 @@ public partial class EditorWindow
         _textIndex = index;
         LayoutInlineText(annotation);
         InlineText.FontFamily = AnnotationGraphics.TextFont(annotation.Font);
-        InlineText.FontSize = annotation.Size;
+        InlineText.FontSize = annotation.Size == 0 ? 1 : annotation.Size;
         InlineText.FontWeight = annotation.Bold ? FontWeights.Bold : FontWeights.Normal;
         InlineText.Text = annotation.Text;
         InlineText.Visibility = Visibility.Visible;
