@@ -18,7 +18,7 @@ internal sealed class CaptureOverlay : Window
     {
         MonitorBounds = frame.Bounds;
         _drawing = new OverlayDrawing(frame);
-        _guides = new CaptureGuides(frame.Bounds);
+        _guides = new CaptureGuides(frame.Bounds) { IsHitTestVisible = false };
         Content = new Grid { Children = { _drawing, _guides } };
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -97,9 +97,14 @@ internal sealed class CaptureOverlay : Window
 
     private sealed class CaptureGuides(PixelRect bounds) : FrameworkElement
     {
-        private readonly Pen _dash = new(Brand.BrushFor("InkBrush"), 1) { DashStyle = DashStyles.Dash };
+        private readonly Pen _dash = new(Brand.BrushFor("InkBrush"), 1)
+        {
+            DashCap = PenLineCap.Flat,
+            DashStyle = DashStyles.Dash
+        };
         private readonly Pen _backing = new(Brand.BrushFor("PaneBrush"), 3)
         {
+            DashCap = PenLineCap.Flat,
             DashStyle = new DashStyle([2d / 3, 2d / 3], 0)
         };
         private PixelPoint? _cursor;

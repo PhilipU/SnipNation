@@ -1002,19 +1002,23 @@ public partial class ScreenshotApp
                         if (escape && gesture == "hover")
                             Console.WriteLine($"Capture overlay interactive in {elapsed.ElapsedMilliseconds} ms with window discovery pending.");
 
+                        var active = Current.Windows.OfType<CaptureOverlay>().Single(overlay => overlay.MonitorBounds == primary);
                         if (gesture == "drag")
                         {
                             mouse_event(0x0002, 0, 0, 0, 0);
-                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                            await WaitForInput(() => Mouse.Captured == active, "Could not press the capture overlay.");
                             SetCursorPos(x + 40, y + 40);
-                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                            if (session.Highlight is not { Width: > 0, Height: > 0 })
-                                throw new InvalidOperationException("Could not start a region drag with window discovery pending.");
+                            await WaitForInput(() => session.Highlight is { Width: > 0, Height: > 0 },
+                                "Could not start a region drag with window discovery pending.");
                         }
                         if (gesture == "click")
                         {
+                            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                            active.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent,
+                                new MouseButtonEventHandler((_, _) => released.TrySetResult()), handledEventsToo: true);
                             mouse_event(0x0002, 0, 0, 0, 0);
                             mouse_event(0x0004, 0, 0, 0, 0);
+                            await released.Task.WaitAsync(TimeSpan.FromSeconds(4));
                         }
 
                         if (escape)
@@ -1045,6 +1049,17 @@ public partial class ScreenshotApp
                 SetCursorPos(cursor.X, cursor.Y);
         }
         Console.WriteLine("Verified Escape and right-click cancellation while hovering, dragging, and waiting on a click.");
+
+        static async Task WaitForInput(Func<bool> ready, string error)
+        {
+            var deadline = Environment.TickCount64 + 4000;
+            while (!ready())
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException(error);
+                await Task.Delay(20);
+            }
+        }
     }
 
     private static void VerifyLastInstalledUpdate()
