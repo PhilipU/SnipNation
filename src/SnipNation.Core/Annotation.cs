@@ -15,7 +15,8 @@ public enum AnnotationKind
     Obscure,
     Control,
     SpeechBubble,
-    Eraser
+    Eraser,
+    Shape
 }
 
 public readonly record struct ImagePoint(double X, double Y);
@@ -50,7 +51,10 @@ public enum FrameShape
     RoundedRectangle,
     Circle,
     Cloud,
-    Ellipse
+    Ellipse,
+    Triangle,
+    Diamond,
+    Hexagon
 }
 
 public enum SpeechBubbleShape

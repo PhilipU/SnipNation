@@ -67,7 +67,8 @@
             </DockPanel>
             <DockPanel x:Name="SizeRow" Style="{StaticResource FieldRow}">
                 <Label x:Name="SizeLabel" Content="Width" Target="{Binding ElementName=SizeBox}" />
-                <TextBox x:Name="SizeBox" MinHeight="30" VerticalContentAlignment="Center" TextChanged="StyleChanged" />
+                <TextBox x:Name="SizeBox" MinHeight="30" VerticalContentAlignment="Center"
+                         TextChanged="StyleChanged" PreviewKeyDown="SizeKeyDown" />
             </DockPanel>
             <TextBlock x:Name="SizeError" Text="Enter a whole number from 0 to 1,000 pixels." Visibility="Collapsed"
                        Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />

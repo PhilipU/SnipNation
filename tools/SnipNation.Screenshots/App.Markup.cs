@@ -52,8 +52,17 @@ public partial class ScreenshotApp
                     var changed = Preview();
                     if (changed.SequenceEqual(original))
                         throw new InvalidOperationException("The selected number did not change on the canvas while typing.");
-                    ((TextBox)dialog.FindName("SizeBox")).Text = "56";
-                    if (changed.SequenceEqual(Preview()) || CaptureStore.ReadEdits(capture).Revision != initial.Revision)
+                    var size = (TextBox)dialog.FindName("SizeBox");
+                    size.Text = "1000";
+                    StepSize(size, Key.Up, "1000");
+                    size.Text = "0";
+                    StepSize(size, Key.Down, "0");
+                    StepSize(size, Key.Up, "1");
+                    size.Text = "56";
+                    StepSize(size, Key.Down, "55");
+                    var beforeStep = Preview();
+                    StepSize(size, Key.Up, "56");
+                    if (beforeStep.SequenceEqual(Preview()) || CaptureStore.ReadEdits(capture).Revision != initial.Revision)
                         throw new InvalidOperationException("The style did not preview on the canvas without saving.");
                     if (apply)
                         Click(dialog, "ApplyStyleButton");
@@ -68,6 +77,15 @@ public partial class ScreenshotApp
             await change.Task;
         }
 
+        static void StepSize(TextBox size, Key key, string expected)
+        {
+            var input = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(size), Environment.TickCount, key)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            size.RaiseEvent(input);
+            if (!input.Handled || size.Text != expected)
+                throw new InvalidOperationException($"Pressing {key} did not step the pixel field to {expected}.");
+        }
+
         byte[] Preview()
         {
             editor.Dispatcher.Invoke(editor.UpdateLayout, DispatcherPriority.ApplicationIdle);
@@ -76,6 +94,71 @@ public partial class ScreenshotApp
             bitmap.CopyPixels(new Int32Rect(55, 55, 90, 90), pixels, 90 * 4, 0);
             return pixels;
         }
+    }
+
+    private static async Task SaveFilledShapes(BitmapSource page, CaptureStore store, ToolPresets presets, string output, bool ci)
+    {
+        var sample = store.SaveCapture(stream => Images.SavePng(page, stream));
+        CaptureStore.SaveEdits(sample, new CaptureEdits(
+        [
+            new(AnnotationKind.Shape, [new(552, 47), new(671, 115)], 0xFFDE3749, 0, Frame: FrameShape.Triangle),
+            new(AnnotationKind.Shape, [new(520, 132), new(650, 262)], 0xB3278747, 0, Frame: FrameShape.Circle),
+            new(AnnotationKind.Shape, [new(365, 295), new(656, 375)], 0x802D70E8, 0, Frame: FrameShape.RoundedRectangle),
+            new(AnnotationKind.Shape, [new(246, 297), new(330, 377)], 0xFFFFCF22, 0, Frame: FrameShape.Diamond)
+        ]));
+        await SaveEditor(sample, presets, AnnotationKind.Shape, output, "editor-shapes.png", desktop: false);
+        SavePresetPickers(sample, presets, output, [AnnotationKind.Shape]);
+        if (!ci)
+            return;
+
+        var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
+        var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
+        ShowForScreenshot(editor, activate: true);
+        var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        var tool = (RadioButton)editor.FindName("ShapeTool");
+        tool.IsChecked = true;
+        await DragLeftMouse(surface, new Point(40, 270), new Point(156, 354));
+        var center = new Point(98, 312);
+        await DragLeftMouse(surface, center, center);
+        if (((RadioButton)editor.FindName("SelectTool")).IsChecked != true)
+            throw new InvalidOperationException("Clicking a filled shape did not select it.");
+
+        var styleChange = editor.Dispatcher.InvokeAsync(() =>
+        {
+            var dialog = Current.Windows.OfType<AnnotationStyleDialog>().Single();
+            try
+            {
+                var forms = (ComboBox)dialog.FindName("FrameShapeBox");
+                forms.SelectedItem = forms.Items.OfType<ComboBoxItem>().Single(item => item.Tag is FrameShape.Diamond);
+                var colors = (ComboBox)dialog.FindName("ColorBox");
+                colors.SelectedItem = colors.Items.OfType<ToolPresets.StyleColor>().Single(color => color.Argb == 0xFF2D70E8);
+                var opacity = (ComboBox)dialog.FindName("OpacityBox");
+                opacity.SelectedItem = opacity.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, (byte)128));
+                Click(dialog, "ApplyStyleButton");
+            }
+            finally
+            {
+                if (dialog.IsVisible)
+                    dialog.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        ((MenuItem)surface.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await styleChange.Task;
+        await DragLeftMouse(surface, center, new Point(134, 330));
+        editor.Close();
+
+        var mark = CaptureStore.LoadEdits(capture).Annotations.Single();
+        if (mark is not { Kind: AnnotationKind.Shape, Frame: FrameShape.Diamond, Argb: 0x802D70E8 } ||
+            Math.Abs(mark.Points[0].X - 76) > 3 || Math.Abs(mark.Points[0].Y - 288) > 3)
+            throw new InvalidOperationException("The filled shape did not retain its position, shape, color, or opacity.");
+
+        var centerPixel = new Int32Rect(134, 330, 1, 1);
+        var cornerPixel = new Int32Rect(81, 293, 1, 1);
+        var rendered = Images.ReadRendered(capture);
+        if (ReadPixel(page, centerPixel).SequenceEqual(ReadPixel(rendered, centerPixel)) ||
+            !ReadPixel(page, cornerPixel).SequenceEqual(ReadPixel(rendered, cornerPixel)))
+            throw new InvalidOperationException("The saved diamond did not render as a filled polygon.");
+        Console.WriteLine("Verified drawing, selecting, restyling, moving, and saving filled shapes.");
     }
 
     private static async Task SaveMarkup(BitmapSource page, CaptureStore store, ToolPresets presets, string output, bool ci)

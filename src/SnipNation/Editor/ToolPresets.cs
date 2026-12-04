@@ -131,6 +131,17 @@ internal sealed class ToolPresets(string directory)
             new(Cyan, 3, StrokePattern.Dashed, Frame: FrameShape.RoundedRectangle),
             new(Pink, 6, StrokePattern.Dotted, Frame: FrameShape.Cloud)
         ],
+        [AnnotationKind.Shape] =
+        [
+            new(0x802D70E8, 0),
+            new(Blue, 0, Frame: FrameShape.RoundedRectangle),
+            new(Red, 0, Frame: FrameShape.Circle),
+            new(Orange, 0, Frame: FrameShape.Ellipse),
+            new(Green, 0, Frame: FrameShape.Triangle),
+            new(Purple, 0, Frame: FrameShape.Diamond),
+            new(Cyan, 0, Frame: FrameShape.Hexagon),
+            new(Pink, 0, Frame: FrameShape.Cloud)
+        ],
         [AnnotationKind.Number] =
         [
             new(Green, 34),
@@ -177,6 +188,7 @@ internal sealed class ToolPresets(string directory)
                 AnnotationKind.Highlight => Highlight(color),
                 AnnotationKind.SpeechBubble => new(color, 20),
                 AnnotationKind.Eraser => new(Black, 8 + 4 * position),
+                AnnotationKind.Shape => new(color, 0),
                 AnnotationKind.Text or AnnotationKind.Number => new(color, 28),
                 _ => new(color, 4)
             };
@@ -280,6 +292,7 @@ internal sealed class ToolPresets(string directory)
             AnnotationKind.Text or AnnotationKind.SpeechBubble => $"{FontLabel(style.Font)}, {size}, {(style.Bold ? "Bold" : "Regular")}" +
                 (style.Outline ? ", Outlined" : ""),
             AnnotationKind.Frame => $"{FrameShapeLabel(style.Frame)}, {size}, {style.Pattern}",
+            AnnotationKind.Shape => $"{FrameShapeLabel(style.Frame)}, {OpacityLabel((byte)(style.Argb >> 24))}",
             AnnotationKind.Number => $"{NumberShapeLabel(style.Marker)}, {size}, {ConnectorLabel(style.Connector)}",
             AnnotationKind.Obscure => FilterLabel(style.Filter),
             _ => $"{size}, {style.Pattern}"

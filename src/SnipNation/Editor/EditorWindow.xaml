@@ -82,6 +82,8 @@
                                      Content="{editor:SvgIcon control}" ToolTip="Windows controls" AutomationProperties.Name="Windows controls" />
                         <RadioButton x:Name="FrameTool" GroupName="Tool" Tag="Frame" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon frame}" ToolTip="Frame" />
+                        <RadioButton x:Name="ShapeTool" GroupName="Tool" Tag="Shape" Checked="ToolChecked" Click="ToolClicked"
+                                     Content="{editor:SvgIcon shape}" ToolTip="Shapes" AutomationProperties.Name="Shapes" />
                         <RadioButton x:Name="NumberTool" GroupName="Tool" Tag="Number" Checked="ToolChecked" Click="ToolClicked"
                                      Content="{editor:SvgIcon number}" ToolTip="Numbering" />
                         <RadioButton x:Name="ObscureTool" GroupName="Tool" Tag="Obscure" Checked="ToolChecked" Click="ToolClicked"

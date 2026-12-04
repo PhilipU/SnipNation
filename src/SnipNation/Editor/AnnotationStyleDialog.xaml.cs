@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using SnipNation.Branding;
 using SnipNation.Core;
@@ -24,16 +25,17 @@ public partial class AnnotationStyleDialog : Window
 
         var isText = annotation.Kind is AnnotationKind.Text or AnnotationKind.SpeechBubble;
         var isHighlight = annotation.Kind == AnnotationKind.Highlight;
+        var isShape = annotation.Kind == AnnotationKind.Shape;
         var isNumber = annotation.Kind == AnnotationKind.Number;
         var isObscure = annotation.Kind == AnnotationKind.Obscure;
         var isControl = annotation.Control is not null;
         var textVisibility = isText ? Visibility.Visible : Visibility.Collapsed;
         var numberVisibility = isNumber ? Visibility.Visible : Visibility.Collapsed;
-        SizeRow.Visibility = isHighlight ? Visibility.Collapsed : Visibility.Visible;
+        SizeRow.Visibility = isHighlight || isShape ? Visibility.Collapsed : Visibility.Visible;
         ArrowShapeRow.Visibility = annotation.Kind == AnnotationKind.Arrow ? Visibility.Visible : Visibility.Collapsed;
-        FrameShapeRow.Visibility = annotation.Kind is AnnotationKind.Frame or AnnotationKind.SpeechBubble
+        FrameShapeRow.Visibility = annotation.Kind is AnnotationKind.Frame or AnnotationKind.Shape or AnnotationKind.SpeechBubble
             ? Visibility.Visible : Visibility.Collapsed;
-        OpacityRow.Visibility = isHighlight ? Visibility.Visible : Visibility.Collapsed;
+        OpacityRow.Visibility = isHighlight || isShape ? Visibility.Visible : Visibility.Collapsed;
         FontRow.Visibility = textVisibility;
         BoldBox.Visibility = textVisibility;
         OutlineBox.Visibility = textVisibility;
@@ -52,6 +54,11 @@ public partial class AnnotationStyleDialog : Window
             _ => "Width"
         };
         SizeBox.Text = _originalSizeText;
+        if (isShape)
+        {
+            Title = "Shape settings";
+            ColorLabel.Content = "Fill color";
+        }
         if (annotation.Image is { } image)
         {
             Title = "Image settings";
@@ -105,8 +112,9 @@ public partial class AnnotationStyleDialog : Window
         if (isText || isControl)
             SetOptions(FontBox, Enum.GetValues<AnnotationFont>(), annotation.Font, ToolPresets.FontLabel,
                 font => annotation.Style with { Font = font });
-        if (annotation.Kind == AnnotationKind.Frame)
-            SetOptions(FrameShapeBox, Enum.GetValues<FrameShape>(), annotation.Frame, ToolPresets.FrameShapeLabel,
+        if (annotation.Kind is AnnotationKind.Frame or AnnotationKind.Shape)
+            SetOptions(FrameShapeBox, Enum.GetValues<FrameShape>().Where(shape =>
+                    isShape || shape <= FrameShape.Ellipse || shape == annotation.Frame), annotation.Frame, ToolPresets.FrameShapeLabel,
                 frame => annotation.Style with { Frame = frame });
         else if (annotation.Kind == AnnotationKind.SpeechBubble)
             SetOptions(FrameShapeBox, Enum.GetValues<SpeechBubbleShape>(), annotation.Bubble, ToolPresets.BubbleShapeLabel,
@@ -119,8 +127,10 @@ public partial class AnnotationStyleDialog : Window
                 connector => annotation.Style with { Connector = connector });
         }
         var alpha = (byte)(annotation.Argb >> 24);
-        byte[] opacities = [64, 76, 102, 115, 153, 179, 204];
-        if (isHighlight)
+        byte[] opacities = isShape
+            ? [0, 26, 51, 77, 102, 128, 153, 179, 204, 230, 255]
+            : [64, 76, 102, 115, 153, 179, 204];
+        if (isHighlight || isShape)
             SetOptions(OpacityBox, opacities.Append(alpha).Distinct().Order(), alpha, ToolPresets.OpacityLabel,
                 opacity => annotation.Style with { Argb = (annotation.Argb & 0x00FFFFFF) | ((uint)opacity << 24) });
         BoldBox.IsChecked = annotation.Bold;
@@ -212,6 +222,19 @@ public partial class AnnotationStyleDialog : Window
             SizeError.Visibility = Visibility.Collapsed;
         RefreshPreview();
         PreviewChanged?.Invoke(EditedAnnotation);
+    }
+
+    private void SizeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down))
+            return;
+
+        var current = int.TryParse(SizeBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? value : Math.Round(_annotation.Size, MidpointRounding.AwayFromZero);
+        var next = Math.Clamp(current + (e.Key == Key.Up ? 1 : -1), 0, AnnotationStyle.MaximumSize);
+        SizeBox.Text = next.ToString(CultureInfo.InvariantCulture);
+        SizeBox.CaretIndex = SizeBox.Text.Length;
+        e.Handled = true;
     }
 
     private bool TryReadSize(out double size)

@@ -26,7 +26,7 @@ internal static class AnnotationPreview
             AnnotationKind.Highlight or AnnotationKind.Obscure => [new(0, 0), new(width, height)],
             AnnotationKind.Freehand => [new(0, 4), new(9, 9), new(18, 7), new(29, -5), new(41, -8), new(53, -4), new(64, -8)],
             AnnotationKind.Eraser => [new(0, 0), new(48, 0)],
-            AnnotationKind.Frame => [new(0, 0), new(64, 31)],
+            AnnotationKind.Frame or AnnotationKind.Shape => [new(0, 0), new(64, 31)],
             AnnotationKind.Number => [new(0, 0), new(49, 13)],
             AnnotationKind.Control => [new(0, 0), new(controlSize.Width, controlSize.Height)],
             _ => [new(0, 14), new(64, 0)]

@@ -111,7 +111,7 @@ public partial class EditorWindow : Window
     private bool IsCropping => CropButton.IsChecked == true;
     private bool IsTransforming => _tool is null || _elementHandle is not null;
     private bool DrawsByDragging => _tool is AnnotationKind.Arrow or AnnotationKind.Line or AnnotationKind.Freehand
-        or AnnotationKind.Frame or AnnotationKind.Highlight or AnnotationKind.Obscure or AnnotationKind.Text
+        or AnnotationKind.Frame or AnnotationKind.Shape or AnnotationKind.Highlight or AnnotationKind.Obscure or AnnotationKind.Text
         or AnnotationKind.SpeechBubble or AnnotationKind.Eraser;
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -356,7 +356,7 @@ public partial class EditorWindow : Window
         }
         else
         {
-            var valid = kind is AnnotationKind.Highlight or AnnotationKind.Frame or AnnotationKind.Obscure
+            var valid = kind is AnnotationKind.Highlight or AnnotationKind.Frame or AnnotationKind.Shape or AnnotationKind.Obscure
                 ? Math.Abs(dx) >= 1 && Math.Abs(dy) >= 1
                 : moved;
             if (kind is AnnotationKind.Arrow or AnnotationKind.Line && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
