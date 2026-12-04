@@ -107,7 +107,7 @@ jobs:
             git checkout -B "$SCREENSHOT_BRANCH" FETCH_HEAD
           fi
 
-          for image in capture.png gallery.png settings.png editor-drawing.png editor-text.png editor-light.png desktop-gallery.png desktop-editor.png \
+          for image in capture.png capture-region.png guide-result.png gallery.png settings.png editor-drawing.png editor-text.png editor-light.png desktop-gallery.png desktop-editor.png \
               presets-arrow.png presets-highlight.png presets-text.png presets-frame.png presets-number.png presets-obscure.png \
               editor-controls.png presets-controls.png editor-speech-bubble.png presets-speech-bubble.png editor-eraser.png presets-eraser.png \
               editor-shapes.png presets-shapes.png \

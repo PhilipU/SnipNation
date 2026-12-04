@@ -167,6 +167,7 @@ public partial class ScreenshotApp : Application
             await VerifyGalleryDismissal(drawing);
         }
         SaveLightEditor(guides, presets, output);
+        SaveImage(Images.Compose(thirdPage, CaptureStore.LoadEdits(guides).Annotations), output, "guide-result.png");
     }
 
     private static async Task SaveEditor(CaptureFile capture, ToolPresets presets, AnnotationKind tool, string output,
@@ -931,6 +932,12 @@ public partial class ScreenshotApp : Application
         overlay.DrawSelection(selection.Highlight, cursor);
         ShowForScreenshot(overlay);
         SaveView(overlay, output, "capture.png");
+
+        selection.Press(new PixelPoint(window.X + 58, window.Y + 105), 4);
+        cursor = new PixelPoint(window.X + 704, window.Y + 280);
+        selection.Move(cursor);
+        overlay.DrawSelection(selection.Highlight, cursor);
+        SaveView(overlay, output, "capture-region.png");
         overlay.Close();
     }
 
