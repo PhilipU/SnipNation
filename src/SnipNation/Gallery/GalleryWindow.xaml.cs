@@ -24,6 +24,7 @@ public partial class GalleryWindow : Window
     private readonly ObservableCollection<GalleryItem> _items = [];
     private readonly NativeMethods.HookCallback _mouse;
     private readonly string _runningVersion;
+    private readonly string _lastUpdate;
     private readonly ContextMenu _screenshotMenu;
     private readonly DispatcherTimer _dismiss = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(16) };
     private nint _mouseHook;
@@ -39,9 +40,10 @@ public partial class GalleryWindow : Window
     {
     }
 
-    internal GalleryWindow(string runningVersion)
+    internal GalleryWindow(string runningVersion, DateTimeOffset? lastUpdate = null)
     {
         _runningVersion = runningVersion;
+        _lastUpdate = lastUpdate is { } updated ? $"\nUpdated {updated.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)}" : "";
         _mouse = TrackOutsideClick;
         _dismiss.Tick += DismissAfterRelease;
         InitializeComponent();
@@ -159,7 +161,7 @@ public partial class GalleryWindow : Window
             UpdateState.Failed => "Could not check for updates",
             _ => "Updates unavailable"
         };
-        UpdateStatus.Text = $"{version}\n{status}";
+        UpdateStatus.Text = $"{version}\n{status}{_lastUpdate}";
         _updateReady = state == UpdateState.Available;
         var (action, icon) = state switch
         {

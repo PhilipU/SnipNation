@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -13,6 +14,7 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
     private readonly TaskCompletionSource<PixelRect?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _controlLookup = new();
     private readonly Dictionary<nint, PixelRect[]> _components = [];
+    private IReadOnlyList<DesktopWindow> _windows = snapshot.Windows;
     private CaptureOverlay? _pressedOverlay;
     private DispatcherTimer? _clickTimer;
     private PixelRect? _pressedTarget;
@@ -32,6 +34,11 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
             overlay.PreviewMouseMove += PointerMoved;
             overlay.PreviewMouseLeftButtonDown += PointerPressed;
             overlay.PreviewMouseLeftButtonUp += PointerReleased;
+            overlay.PreviewMouseRightButtonDown += (_, e) =>
+            {
+                Cancel();
+                e.Handled = true;
+            };
             overlay.LostMouseCapture += PointerCaptureLost;
             overlay.PreviewKeyDown += KeyPressed;
             overlay.PreviewKeyUp += ModifierChanged;
@@ -42,10 +49,16 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
         var cursor = NativeMethods.CursorPosition();
         RefreshSelection(cursor);
         (_overlays.Find(overlay => overlay.MonitorBounds.Contains(cursor)) ?? _overlays[0]).Activate();
+        if (snapshot.PendingWindows is { } pendingWindows)
+            _ = ReadWindowsAsync(pendingWindows);
         return _result.Task;
     }
 
-    internal void Cancel() => Finish(null);
+    internal void Cancel()
+    {
+        Finish(null);
+        ReleasePointer();
+    }
 
     private void Finish(PixelRect? bounds)
     {
@@ -60,7 +73,6 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         Cancel();
         _controlLookup.Dispose();
-        ReleasePointer();
         foreach (var overlay in _overlays.ToArray())
             overlay.Close();
     }
@@ -69,14 +81,36 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
 
     private void RefreshSelection(PixelPoint cursor)
     {
+        if (_result.Task.IsCompleted)
+            return;
+
         _selection.Move(cursor, ComponentAt(cursor));
-        Repaint();
+        Repaint(cursor);
+    }
+
+    private async Task ReadWindowsAsync(Task<IReadOnlyList<DesktopWindow>> pending)
+    {
+        try
+        {
+            var windows = await pending;
+            if (_result.Task.IsCompleted)
+                return;
+
+            _windows = windows;
+            _selection.SetWindows(windows.Select(window => window.Bounds).ToArray());
+            if (_pressedOverlay is null)
+                RefreshSelection(NativeMethods.CursorPosition());
+        }
+        catch (Exception error) when (error is InvalidOperationException or OverflowException)
+        {
+            Trace.TraceWarning("Find capture windows: {0}", error.Message);
+        }
     }
 
     private PixelRect? ComponentAt(PixelPoint cursor)
     {
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ||
-            snapshot.Windows.FirstOrDefault(window => window.Bounds.Contains(cursor)) is not { Handle: not 0 } window)
+            _windows.FirstOrDefault(window => window.Bounds.Contains(cursor)) is not { Handle: not 0 } window)
             return null;
 
         if (_components.TryGetValue(window.Handle, out var components))
@@ -124,13 +158,16 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
             var cursor = NativeMethods.CursorPosition();
             _selection.Press(cursor, Math.Max(3, threshold), ComponentAt(cursor));
             _pressedTarget = _selection.Highlight;
-            Repaint();
+            Repaint(cursor);
         }
         e.Handled = true;
     }
 
     private void PointerReleased(object sender, MouseButtonEventArgs e)
     {
+        if (_result.Task.IsCompleted)
+            return;
+
         var point = NativeMethods.CursorPosition();
         var (region, clicked) = _selection.Release(point);
         ReleasePointer();
@@ -200,9 +237,9 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
 
     private void DisplaySettingsChanged(object? sender, EventArgs e) => dispatcher.BeginInvoke(Cancel);
 
-    private void Repaint()
+    private void Repaint(PixelPoint cursor)
     {
         foreach (var overlay in _overlays)
-            overlay.DrawSelection(_selection.Highlight);
+            overlay.DrawSelection(_selection.Highlight, cursor);
     }
 }

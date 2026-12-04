@@ -33,6 +33,7 @@ internal static class Program
                 UserSettings.SaveShortcut(CaptureShortcut.Print);
                 UserSettings.TakePrintScreen();
             })
+            .OnAfterUpdateFastCallback(_ => UserSettings.RecordInstalledUpdate())
             .OnBeforeUninstallFastCallback(_ =>
             {
                 UserSettings.SetLogonStartup(false);

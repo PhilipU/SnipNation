@@ -2,6 +2,7 @@ namespace SnipNation.Core;
 
 public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect> windowsInZOrder)
 {
+    private IReadOnlyList<PixelRect> _windows = windowsInZOrder;
     private PixelPoint? _anchor;
     private int _dragThreshold;
     private bool _dragging;
@@ -9,6 +10,8 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
     private PixelRect? _region;
 
     public PixelRect? Highlight => _region ?? (_dragging ? null : _window);
+
+    public void SetWindows(IReadOnlyList<PixelRect> windows) => _windows = windows;
 
     public void Move(PixelPoint point, PixelRect? component = null)
     {
@@ -25,7 +28,7 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
             return;
 
         _window = null;
-        foreach (var window in windowsInZOrder)
+        foreach (var window in _windows)
         {
             if (window.Contains(point))
             {

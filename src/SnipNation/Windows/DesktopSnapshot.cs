@@ -33,14 +33,32 @@ internal sealed class DesktopSnapshot(MonitorFrame[] frames, IReadOnlyList<Deskt
 
     internal IReadOnlyList<MonitorFrame> Frames => frames;
     internal IReadOnlyList<DesktopWindow> Windows => windows;
+    internal Task<IReadOnlyList<DesktopWindow>>? PendingWindows { get; init; }
     internal PixelRect Bounds { get; } = frames.Select(frame => frame.Bounds).Aggregate((a, b) => a.Enclose(b));
 
     internal static DesktopSnapshot Take()
     {
-        // The gallery has been hidden. Wait for the compositor before reading the desktop.
-        DwmFlush();
         var displays = Displays();
         var windows = VisibleWindows(displays);
+        return new DesktopSnapshot(ReadFrames(displays), windows);
+    }
+
+    internal static Task<DesktopSnapshot> TakeForSelectionAsync(bool galleryWasVisible) => Task.Run(() =>
+    {
+        var displays = Displays();
+        // Keep the original z-order and exclude capture overlays that open while discovery is running.
+        var handles = WindowHandles();
+        var frames = ReadFrames(displays, galleryWasVisible);
+        return new DesktopSnapshot(frames, [])
+        {
+            PendingWindows = Task.Run(() => VisibleWindows(displays, handles))
+        };
+    });
+
+    private static MonitorFrame[] ReadFrames(DesktopDisplay[] displays, bool galleryWasVisible = false)
+    {
+        if (galleryWasVisible)
+            DwmFlush();
         var frames = new List<MonitorFrame>(displays.Length);
 
         var desktop = GetDC(0);
@@ -60,7 +78,7 @@ internal sealed class DesktopSnapshot(MonitorFrame[] frames, IReadOnlyList<Deskt
         if (frames.Count == 0)
             throw new InvalidOperationException("No display is available.");
 
-        return new DesktopSnapshot(frames.ToArray(), windows);
+        return frames.ToArray();
     }
 
     internal BitmapSource Crop(PixelRect selection)
@@ -144,39 +162,51 @@ internal sealed class DesktopSnapshot(MonitorFrame[] frames, IReadOnlyList<Deskt
         .Where(display => !display.Bounds.IsEmpty)
         .ToArray();
 
-    internal static IReadOnlyList<DesktopWindow> VisibleWindows(IReadOnlyList<DesktopDisplay> displays)
+    private static List<nint> WindowHandles()
+    {
+        var handles = new HashSet<nint>();
+        EnumDesktopWindows(0, (window, _) =>
+        {
+            handles.Add(window);
+            return true;
+        }, 0);
+
+        var ordered = new List<nint>(handles.Count);
+        var visited = new HashSet<nint>();
+        for (var window = GetTopWindow(0); window != 0 && handles.Count != 0 && visited.Add(window);
+             window = GetWindow(window, NextWindow))
+        {
+            if (handles.Remove(window))
+                ordered.Add(window);
+        }
+        ordered.AddRange(handles);
+        return ordered;
+    }
+
+    internal static IReadOnlyList<DesktopWindow> VisibleWindows(IReadOnlyList<DesktopDisplay> displays) =>
+        VisibleWindows(displays, WindowHandles());
+
+    private static IReadOnlyList<DesktopWindow> VisibleWindows(IReadOnlyList<DesktopDisplay> displays, List<nint> handles)
     {
         var shell = GetShellWindow();
-        var candidates = new Dictionary<nint, DesktopWindow>();
+        var windows = new List<DesktopWindow>();
         var className = new StringBuilder(256);
-        EnumDesktopWindows(0, (window, _) =>
+        foreach (var window in handles)
         {
             if (window == shell || !IsWindowVisible(window) || IsIconic(window) ||
                 IsFullyTransparent(window) ||
                 (DwmGetWindowAttribute(window, Cloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0))
-                return true;
+                continue;
 
             className.Clear();
             GetClassName(window, className, className.Capacity);
             if (className.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
-                return true;
+                continue;
 
             var bounds = WindowBounds(window);
             if (displays.Any(display => !bounds.Intersect(display.Bounds).IsEmpty))
-                candidates[window] = new DesktopWindow(window, bounds);
-            return true;
-        }, 0);
-
-        // Walk the desktop from front to back. Track handles in case the order changes during the walk.
-        var windows = new List<DesktopWindow>(candidates.Count);
-        var visited = new HashSet<nint>();
-        for (var window = GetTopWindow(0); window != 0 && candidates.Count != 0 && visited.Add(window);
-             window = GetWindow(window, NextWindow))
-        {
-            if (candidates.Remove(window, out var candidate))
-                windows.Add(candidate);
+                windows.Add(new DesktopWindow(window, bounds));
         }
-        windows.AddRange(candidates.Values);
         return windows;
     }
 

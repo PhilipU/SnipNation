@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Security;
 using System.Text.Json;
 using System.Windows;
@@ -21,6 +22,7 @@ internal static class UserSettings
     private const string PreviousPrintScreen = "PreviousPrintScreen";
     private const string ScreenshotFolderName = "ScreenshotFolder";
     private const string PreferencesName = "Preferences";
+    private const string LastUpdateName = "LastInstalledUpdate";
     internal const string AutomaticUpdateFailureReported = "AutomaticUpdateFailureReported";
     internal const string EditorSize = "EditorSize";
 
@@ -159,6 +161,25 @@ internal static class UserSettings
 
     internal static bool SavePreferences(AppPreferences preferences) =>
         SaveValue(PreferencesName, JsonSerializer.Serialize(preferences));
+
+    internal static void RecordInstalledUpdate() =>
+        SaveValue(LastUpdateName, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+
+    internal static DateTimeOffset? LoadLastUpdate()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
+            if (key?.GetValue(LastUpdateName) is string saved &&
+                DateTimeOffset.TryParseExact(saved, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var updated))
+                return updated;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            Trace.TraceWarning("Read last installed update: {0}", error.Message);
+        }
+        return null;
+    }
 
     internal static bool RecordFirstAutomaticUpdateFailure()
     {

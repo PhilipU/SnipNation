@@ -104,13 +104,14 @@ public partial class ScreenshotApp : Application
 
         const string runningVersion = "1.0.2";
         const string availableVersion = "1.0.3";
-        var gallery = new GalleryWindow(runningVersion);
+        var lastUpdate = new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
+        var gallery = new GalleryWindow(runningVersion, lastUpdate);
         var (total, recent) = store.ReadHistory(GalleryWindow.HistoryLimit);
         foreach (var capture in recent)
             gallery.AddOrUpdate(capture, Images.ReadPreview(capture));
         gallery.SetUpdateState(UpdateState.UpToDate);
         gallery.Present(activate: false, previousForeground: 0);
-        VerifyGallery(gallery, recent, runningVersion, availableVersion);
+        VerifyGallery(gallery, recent, runningVersion, availableVersion, lastUpdate.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
         gallery.SetHistory(total, recent);
         gallery.SetUpdateState(UpdateState.Available, availableVersion);
         SaveView(gallery, output, "gallery.png");
@@ -151,6 +152,8 @@ public partial class ScreenshotApp : Application
             await VerifyWindowSnap();
             await VerifyComponentSnap();
             await VerifyMonitorClicks();
+            await VerifyCaptureCancellation();
+            VerifyLastInstalledUpdate();
             await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
             VerifyEditorSaveOnClose(firstPage, store, presets);
@@ -263,7 +266,8 @@ public partial class ScreenshotApp : Application
         try
         {
             SetCursorPos(popupPoint.X, popupPoint.Y);
-            if (await CaptureClick(snapshot, expectedOutline: popupBounds) != popupBounds)
+            var interactiveSnapshot = await DesktopSnapshot.TakeForSelectionAsync(galleryWasVisible: false);
+            if (await CaptureClick(interactiveSnapshot, expectedOutline: popupBounds) != popupBounds)
                 throw new InvalidOperationException("A single click did not capture the outlined pop-up.");
             SetCursorPos(mainPoint.X, mainPoint.Y);
             if (await CaptureClick(snapshot, expectedOutline: mainBounds) != mainBounds)
@@ -921,9 +925,10 @@ public partial class ScreenshotApp : Application
         }
 
         var selection = new CaptureSelection(bounds, [window]);
-        selection.Move(new PixelPoint(window.X + 20, window.Y + 20));
+        var cursor = new PixelPoint(window.X + 370, window.Y + 204);
+        selection.Move(cursor);
         var overlay = new CaptureOverlay(new MonitorFrame(bounds, Render(background, bounds.Width, bounds.Height)));
-        overlay.DrawSelection(selection.Highlight);
+        overlay.DrawSelection(selection.Highlight, cursor);
         ShowForScreenshot(overlay);
         SaveView(overlay, output, "capture.png");
         overlay.Close();
