@@ -51,7 +51,7 @@ public partial class EditorWindow
         _textIndex = index;
         LayoutInlineText(annotation);
         InlineText.FontFamily = AnnotationGraphics.TextFont(annotation.Font);
-        InlineText.FontSize = Math.Max(1, annotation.Size);
+        InlineText.FontSize = annotation.Size == 0 ? 1 : annotation.Size;
         InlineText.FontWeight = annotation.Bold ? FontWeights.Bold : FontWeights.Normal;
         InlineText.Text = annotation.Text;
         InlineText.Visibility = Visibility.Visible;

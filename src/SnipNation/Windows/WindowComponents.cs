@@ -19,14 +19,21 @@ internal static class WindowComponents
         ControlType.ToolBar, ControlType.Tree, ControlType.TreeItem
     ];
 
-    internal static async Task<PixelRect[]> ReadAsync(DesktopWindow window)
+    internal static async Task<PixelRect[]> ReadAsync(DesktopWindow window, CancellationToken cancellationToken)
     {
-        if (window.Handle == 0 || !QuerySlot.Wait(0))
+        try
+        {
+            await QuerySlot.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
             return [];
+        }
 
         try
         {
-            return await Task.Run(() => Read(window)).ConfigureAwait(false);
+            return cancellationToken.IsCancellationRequested ? [] :
+                await Task.Run(() => Read(window)).ConfigureAwait(false);
         }
         finally
         {

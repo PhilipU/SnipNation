@@ -11,12 +11,13 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
     private readonly CaptureSelection _selection = new(snapshot.Bounds, snapshot.Windows.Select(window => window.Bounds).ToArray());
     private readonly List<CaptureOverlay> _overlays = [];
     private readonly TaskCompletionSource<PixelRect?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly CancellationTokenSource _controlLookup = new();
+    private readonly Dictionary<nint, PixelRect[]> _components = [];
     private CaptureOverlay? _pressedOverlay;
     private DispatcherTimer? _clickTimer;
     private PixelRect? _pressedTarget;
     private PixelRect? _pendingClick;
     private bool _secondClick;
-    private readonly Dictionary<nint, PixelRect[]> _components = [];
     private bool _readingComponents;
 
     internal PixelRect? Highlight => _selection.Highlight;
@@ -50,13 +51,15 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
     {
         _clickTimer?.Stop();
         _pendingClick = null;
-        _result.TrySetResult(bounds);
+        if (_result.TrySetResult(bounds))
+            _controlLookup.Cancel();
     }
 
     public void Dispose()
     {
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         Cancel();
+        _controlLookup.Dispose();
         ReleasePointer();
         foreach (var overlay in _overlays.ToArray())
             overlay.Close();
@@ -91,7 +94,7 @@ internal sealed class CaptureSession(DesktopSnapshot snapshot, Dispatcher dispat
     private async Task ReadComponentsAsync(DesktopWindow window)
     {
         _readingComponents = true;
-        _components[window.Handle] = await WindowComponents.ReadAsync(window);
+        _components[window.Handle] = await WindowComponents.ReadAsync(window, _controlLookup.Token);
         _readingComponents = false;
         if (!_result.Task.IsCompleted && _pressedOverlay is null)
             RefreshSelection(NativeMethods.CursorPosition());
