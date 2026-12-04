@@ -147,6 +147,7 @@ public partial class ScreenshotApp : Application
             VerifyWindowSizes(text, presets);
             await VerifyAnnotationClipboard(firstPage, store, presets);
             await VerifyWindowSnap();
+            await VerifyComponentSnap();
             await VerifyMonitorClicks();
             await VerifyPrintScreen();
             await VerifyEditorApply(text, presets, new Int32Rect(50, 115, 1, 1));
@@ -154,6 +155,7 @@ public partial class ScreenshotApp : Application
             VerifyEditorEditHistory(firstPage, store, presets);
             await VerifyUpdateChannels(Directory.CreateDirectory(Path.Combine(store.DirectoryPath, "Update test")).FullName);
             await VerifyGalleryDrop(text, store.DirectoryPath);
+            await VerifyImageFileDrops(firstPage, store, presets);
             await VerifyGalleryDismissal(drawing);
         }
         SaveLightEditor(guides, presets, output);
@@ -252,13 +254,68 @@ public partial class ScreenshotApp : Application
             !HasColor(popupImage, popupArea, popupPoint, Colors.Gold))
             throw new InvalidOperationException("The crops did not preserve the visible main window and pop-up pixels.");
 
-        Console.WriteLine("Verified window snapping and crop pixels for an overlapping main window and owned pop-up.");
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
+        try
+        {
+            SetCursorPos(popupPoint.X, popupPoint.Y);
+            if (await CaptureClick(snapshot, expectedOutline: popupBounds) != popupBounds)
+                throw new InvalidOperationException("A single click did not capture the outlined pop-up.");
+            SetCursorPos(mainPoint.X, mainPoint.Y);
+            if (await CaptureClick(snapshot, expectedOutline: mainBounds) != mainBounds)
+                throw new InvalidOperationException("A single click did not capture the outlined main window.");
+        }
+        finally
+        {
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified single-click window snapping and crop pixels for an overlapping main window and owned pop-up.");
 
         static bool HasColor(BitmapSource image, PixelRect area, PixelPoint point, Color color)
         {
             var pixel = ReadPixel(image, new Int32Rect(point.X - area.X, point.Y - area.Y, 1, 1));
             return pixel[0] == color.B && pixel[1] == color.G && pixel[2] == color.R;
         }
+    }
+
+    private static async Task VerifyComponentSnap()
+    {
+        var button = new Button { Content = "Apply", Width = 120, Height = 38 };
+        var host = new Window { Content = button, Width = 320, Height = 210, Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        var hadCursor = NativeMethods.GetCursorPos(out var cursor);
+        ShowForScreenshot(host, activate: true);
+        try
+        {
+            var start = button.PointToScreen(new Point());
+            var end = button.PointToScreen(new Point(button.ActualWidth, button.ActualHeight));
+            var component = PixelRect.FromEdges((int)Math.Floor(start.X), (int)Math.Floor(start.Y),
+                (int)Math.Ceiling(end.X), (int)Math.Ceiling(end.Y));
+            var snapshot = DesktopSnapshot.Take();
+            var hostHandle = new WindowInteropHelper(host).Handle;
+            var window = snapshot.Windows.Single(item => item.Handle == hostHandle).Bounds;
+            SetCursorPos(component.X + component.Width / 2, component.Y + component.Height / 2);
+            if (await CaptureClick(snapshot, expectedOutline: component) != component)
+                throw new InvalidOperationException("Clicking an outlined Windows control did not capture the control.");
+            try
+            {
+                keybd_event(0x10, 0, 0, 0);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                if (await CaptureClick(snapshot, expectedOutline: window) != window)
+                    throw new InvalidOperationException("Holding Shift did not capture the entire window.");
+            }
+            finally
+            {
+                keybd_event(0x10, 0, 2, 0);
+            }
+        }
+        finally
+        {
+            host.Close();
+            if (hadCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified UI Automation control snapping and the Shift window override.");
     }
 
     private static async Task VerifyEditorApply(CaptureFile capture, ToolPresets presets, Int32Rect sample)

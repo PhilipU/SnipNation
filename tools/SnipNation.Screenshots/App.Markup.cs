@@ -104,7 +104,7 @@ public partial class ScreenshotApp
         tool.IsChecked = true;
         await DragLeftMouse(surface, topLeft, drawn);
         if (!text.IsKeyboardFocused || text.TextWrapping != TextWrapping.Wrap ||
-            Math.Abs(text.Width - 204) > 2 || Math.Abs(text.FontSize - 32) > 2)
+            Math.Abs(text.Width - 204) > 2 || Math.Abs(text.FontSize - 32) > 2 || text.FontSize != Math.Round(text.FontSize))
             throw new InvalidOperationException("Dragging a text box did not focus it with the drawn width and font size.");
 
         const string typed = "Consecteturadipiscing";

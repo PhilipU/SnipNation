@@ -7,7 +7,8 @@
         Background="{DynamicResource PaneBrush}" WindowStyle="None"
         ResizeMode="CanResize" ShowInTaskbar="False" Topmost="True"
         FontFamily="{StaticResource BrandFont}" FontSize="13" Foreground="{DynamicResource InkBrush}"
-        UseLayoutRounding="True" PreviewKeyDown="GalleryKeyDown">
+        UseLayoutRounding="True" PreviewKeyDown="GalleryKeyDown" AllowDrop="True"
+        PreviewDragEnter="ImageDragOver" PreviewDragOver="ImageDragOver" PreviewDrop="DropImages">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="38" ResizeBorderThickness="7" GlassFrameThickness="0" CornerRadius="8"
                             UseAeroCaptionButtons="False" />

@@ -33,7 +33,7 @@ internal sealed record ControlStylePatch(ControlShape? Shape = null,
 
 internal sealed record StylePatch(
     [property: Description("Color as #RRGGBB or #AARRGGBB. Alpha is optional.")] string? Color = null,
-    [property: Description("Stroke width, text size, marker diameter, or obscure strength in image pixels. Obscure accepts whole pixels from 1 through 128.")] double? Size = null,
+    [property: Description("Stroke width, text size, marker diameter, or obscure strength from 0 through 1,000 image pixels. Obscure uses whole pixels.")] double? Size = null,
     StrokePattern? Pattern = null,
     ArrowheadStyle? Arrowhead = null,
     bool? Bold = null,
@@ -55,12 +55,12 @@ internal sealed record StylePatch(
             if (Color is not null || (Filter.HasValue && !Enum.IsDefined(Filter.Value)))
                 throw new McpException("Choose a blur or pixelation filter for the obscure region.");
             if (Size.HasValue && (filter == ObscureFilter.Cover || size != ObscureEffects.Strength(size)))
-                throw new McpException($"Choose a filter and a whole-pixel strength from 1 to {ObscureEffects.MaxStrength}.");
+                throw new McpException($"Choose a filter and a whole-pixel strength from 0 to {ObscureEffects.MaxStrength}.");
             if (filter != ObscureFilter.Cover)
                 size = ObscureEffects.Strength(size);
         }
-        else if (Size.HasValue && (!double.IsFinite(size) || size <= 0 || size > 512))
-            throw new McpException("Style size must be greater than zero and at most 512 pixels.");
+        else if (Size.HasValue && !(size is >= 0 and <= AnnotationStyle.MaximumSize))
+            throw new McpException($"Style size must be between 0 and {AnnotationStyle.MaximumSize} pixels.");
 
         var control = style.Control;
         if (Control is { } patch)
@@ -102,7 +102,7 @@ internal sealed record StylePatch(
     internal static object Describe(AnnotationStyle style) => new
     {
         Color = $"#{style.Argb:X8}", style.Size, style.Pattern, style.Arrowhead, style.Bold,
-        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter, style.Control, style.Bubble
+        style.Font, style.Outline, style.Frame, style.Marker, style.Connector, style.Filter, style.Control, style.Bubble, style.ReferenceScale
     };
 }
 
@@ -202,7 +202,8 @@ internal static class ScreenshotEdits
         var points = patch.Points ?? previous?.Points ?? throw new McpException("Provide annotation points.");
         var defaultPreset = AnnotationPresetStore.IndexAt(0);
         var preset = patch.Preset is { } slot ? PresetIndex(slot) : previous is null ? defaultPreset : previous.PresetIndex;
-        var style = patch.Preset is null && previous is not null ? previous.Style : presets.Get(kind, preset ?? defaultPreset);
+        var style = patch.Preset is null && previous is not null ? previous.Style :
+            presets.ForImage(kind, preset ?? defaultPreset, width, height);
         style = patch.Style?.Apply(style, kind) ?? style;
         if (kind == AnnotationKind.Eraser)
             style = style with { Argb = background ?? previous!.Argb, Pattern = StrokePattern.Solid };

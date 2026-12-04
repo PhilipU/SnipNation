@@ -34,6 +34,13 @@ internal static class Images
         return store.SaveCapture(stream => SavePng(image, stream));
     }
 
+    internal static bool CanDropFiles(DragEventArgs e) =>
+        e.AllowedEffects.HasFlag(DragDropEffects.Copy) && e.Data.GetDataPresent(DataFormats.FileDrop, autoConvert: false);
+
+    internal static string[] DroppedFiles(DragEventArgs e) => CanDropFiles(e) &&
+        e.Data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] files
+        ? files.Where(Path.IsPathFullyQualified).ToArray() : [];
+
     internal static BitmapSource ReadRendered(CaptureFile capture)
     {
         var edits = CaptureStore.LoadEdits(capture);

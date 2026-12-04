@@ -214,7 +214,7 @@ public partial class EditorWindow : Window
             {
                 if (!IsTransforming && DrawsByDragging)
                     _clickTarget = FindAnnotation(cursor);
-                _gestureStyle = _tool is { } kind ? _presets.Get(kind, _activePreset) : null;
+                _gestureStyle = _tool is { } kind ? _presets.ForImage(kind, _activePreset, _image.PixelWidth, _image.PixelHeight) : null;
                 if (_tool == AnnotationKind.Eraser && _gestureStyle is { } eraser)
                     _gestureStyle = eraser with { Argb = (_eraserColor ??= Images.DominantBackground(_image)),
                         Pattern = StrokePattern.Solid };

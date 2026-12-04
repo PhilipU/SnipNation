@@ -7,14 +7,14 @@ namespace SnipNation.Imaging;
 
 internal static class ObscureEffects
 {
-    internal const int MaxStrength = 128;
+    internal const int MaxStrength = AnnotationStyle.MaximumSize;
     private const int Channels = 4;
     private static readonly ConditionalWeakTable<BitmapSource, EffectCache> Cache = new();
 
-    internal static int Strength(double size) => (int)Math.Round(Math.Clamp(size, 1, MaxStrength));
+    internal static int Strength(double size) => (int)Math.Round(Math.Clamp(size, 0, MaxStrength));
 
     internal static BitmapSource Apply(BitmapSource image, ObscureFilter filter, int size) =>
-        Cache.GetOrCreateValue(image).Get(image, filter, size);
+        size == 0 ? image : Cache.GetOrCreateValue(image).Get(image, filter, size);
 
     private static BitmapSource Render(BitmapSource image, ObscureFilter filter, int size)
     {

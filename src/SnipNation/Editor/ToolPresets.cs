@@ -203,6 +203,15 @@ internal sealed class ToolPresets(string directory)
 
     internal void Save(AnnotationKind kind, int index, AnnotationStyle style) => _store.Save(kind, index, style);
 
+    internal static double ImageScale(int width, int height) => Math.Clamp(Math.Max(width, height) / 1920.0, 0.5, 4);
+
+    internal AnnotationStyle ForImage(AnnotationKind kind, int index, int width, int height)
+    {
+        var style = Get(kind, index);
+        var size = Math.Round(style.Size * ImageScale(width, height) / (style.ReferenceScale ?? 1), MidpointRounding.AwayFromZero);
+        return style with { Size = Math.Clamp(size, style.Size == 0 ? 0 : 1, AnnotationStyle.MaximumSize) };
+    }
+
     internal static string ArrowShapeLabel(ArrowheadStyle shape) => shape switch
     {
         ArrowheadStyle.Open => "Open",

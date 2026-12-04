@@ -54,6 +54,7 @@ public partial class App : Application
         UserSettings.RememberWindowSize(_gallery, "GallerySize");
         _gallery.CaptureRequested += StartCapture;
         _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
+        _gallery.ImportImagesRequested += ImportImages;
         _gallery.OpenFolderRequested += OpenCaptureFolder;
         _gallery.SettingsRequested += ShowSettings;
         _gallery.UpdateCheckRequested += CheckForUpdates;
@@ -516,6 +517,32 @@ public partial class App : Application
             _dialogOpen = false;
             ApplyUpdateIfIdle();
         }
+    }
+
+    private bool ImportImages(string[] files)
+    {
+        if (_exiting || _dialogOpen || _captureTask is { IsCompleted: false })
+            return false;
+
+        SelectCaptureFolder(UserSettings.CaptureFolder);
+        var imported = 0;
+        foreach (var file in files)
+        {
+            try
+            {
+                Images.Import(file, _store);
+                imported++;
+            }
+            catch (Exception error) when (Images.IsFileError(error) || error is ArgumentException or InvalidOperationException)
+            {
+                Trace.TraceWarning("Import image: {0}", error.Message);
+            }
+        }
+
+        _gallery.ShowStatus(imported == files.Length ? null : "Could not import some images.");
+        if (imported > 0)
+            _ = LoadHistoryAsync();
+        return imported > 0;
     }
 
     private async Task EditAsync(CaptureFile capture)

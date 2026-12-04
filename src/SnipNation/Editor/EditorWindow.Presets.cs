@@ -173,7 +173,10 @@ public partial class EditorWindow
         {
             try
             {
-                _presets.Save(annotation.Kind, index, edited.Style);
+                _presets.Save(annotation.Kind, index, edited.Style with
+                {
+                    ReferenceScale = ToolPresets.ImageScale(_image.PixelWidth, _image.PixelHeight)
+                });
                 UpdateToolIcon();
                 SetStatus(null);
             }

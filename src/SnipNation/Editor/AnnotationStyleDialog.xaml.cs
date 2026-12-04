@@ -12,11 +12,13 @@ namespace SnipNation.Editor;
 public partial class AnnotationStyleDialog : Window
 {
     private readonly Annotation _annotation;
+    private readonly string _originalSizeText;
     private bool _ready;
 
     internal AnnotationStyleDialog(Window owner, Annotation annotation)
     {
         _annotation = annotation;
+        _originalSizeText = annotation.Size.ToString("R", CultureInfo.InvariantCulture);
         InitializeComponent();
         Owner = owner;
 
@@ -49,6 +51,7 @@ public partial class AnnotationStyleDialog : Window
             AnnotationKind.Obscure => "Strength",
             _ => "Width"
         };
+        SizeBox.Text = _originalSizeText;
         if (annotation.Image is { } image)
         {
             Title = "Image settings";
@@ -80,7 +83,6 @@ public partial class AnnotationStyleDialog : Window
             ColorRow.Visibility = Visibility.Collapsed;
             SetOptions(FilterBox, ToolPresets.FilterChoices, annotation.Filter, ToolPresets.FilterLabel,
                 filter => annotation.Style with { Filter = filter });
-            SetObscureStrengths(annotation.Filter, annotation.Size);
         }
         else
         {
@@ -92,11 +94,6 @@ public partial class AnnotationStyleDialog : Window
                 colors.Add(new ToolPresets.StyleColor("Current color", color));
             ColorBox.ItemsSource = colors;
             ColorBox.SelectedItem = colors.First(option => option.Argb == color);
-
-            double[] sizes = isControl ? [10, 12, 13, 14, 16, 18, 20, 24, 28, 32] :
-                isText || isNumber ? [16, 20, 24, 28, 32, 36, 44, 52] : [2, 3, 4, 5, 6, 8, 10, 12];
-            SetOptions(SizeBox, sizes.Append(annotation.Size).Distinct().Order(), annotation.Size,
-                size => FormattableString.Invariant($"{size} px"), size => annotation.Style with { Size = size });
         }
         if (annotation.Kind is AnnotationKind.Line or AnnotationKind.Freehand or AnnotationKind.Frame or AnnotationKind.Arrow)
             SetOptions(PatternBox, Enum.GetValues<StrokePattern>(), annotation.Pattern, pattern => pattern.ToString(),
@@ -168,7 +165,7 @@ public partial class AnnotationStyleDialog : Window
             var control = _annotation.Control is { } original ? new ControlStyle(
                 SelectedValue(ControlShapeBox, original.Shape), ControlCheckedBox.IsChecked == true,
                 TryReadControlPercent(out var percent) ? percent : original.Percent) : null;
-            return new AnnotationStyle(rgb | ((uint)alpha << 24), SelectedValue(SizeBox, _annotation.Size),
+            return new AnnotationStyle(rgb | ((uint)alpha << 24), TryReadSize(out var size) ? size : _annotation.Size,
                 SelectedValue(PatternBox, _annotation.Pattern), SelectedValue(ArrowShapeBox, _annotation.Arrowhead),
                 BoldBox.IsChecked == true, SelectedValue(FontBox, _annotation.Font), OutlineBox.IsChecked == true,
                 SelectedValue(FrameShapeBox, _annotation.Frame), SelectedValue(NumberShapeBox, _annotation.Marker),
@@ -185,6 +182,12 @@ public partial class AnnotationStyleDialog : Window
 
     private void ApplyClicked(object sender, RoutedEventArgs e)
     {
+        if (SizeRow.Visibility == Visibility.Visible && SizeBox.IsEnabled && !TryReadSize(out _))
+        {
+            SizeError.Visibility = Visibility.Visible;
+            SizeBox.Focus();
+            return;
+        }
         if (_annotation.Kind == AnnotationKind.Number)
         {
             if (!TryReadNumber(out var number))
@@ -208,26 +211,22 @@ public partial class AnnotationStyleDialog : Window
     {
         if (!_ready)
             return;
-        if (sender == FilterBox)
-        {
-            var style = SelectedStyle;
-            _ready = false;
-            SetObscureStrengths(style.Filter, style.Size);
-            _ready = true;
-        }
+        if (TryReadSize(out _))
+            SizeError.Visibility = Visibility.Collapsed;
         RefreshPreview();
     }
 
-    private void SetObscureStrengths(ObscureFilter filter, double previous)
+    private bool TryReadSize(out double size)
     {
-        SizeBox.Items.Clear();
-        if (filter == ObscureFilter.Cover)
-            return;
+        if (int.TryParse(SizeBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) &&
+            value is >= 0 and <= AnnotationStyle.MaximumSize)
+        {
+            size = value;
+            return true;
+        }
 
-        double strength = ObscureEffects.Strength(previous);
-        double[] sizes = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64, 96, ObscureEffects.MaxStrength];
-        SetOptions(SizeBox, sizes.Append(strength).Distinct().Order(), strength,
-            size => FormattableString.Invariant($"{size} px"), size => _annotation.Style with { Size = size, Filter = filter });
+        size = _annotation.Size;
+        return SizeBox.Text == _originalSizeText;
     }
 
     private void RefreshPreview()

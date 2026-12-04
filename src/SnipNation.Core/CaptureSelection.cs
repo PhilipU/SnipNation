@@ -10,7 +10,7 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
 
     public PixelRect? Highlight => _region ?? (_dragging ? null : _window);
 
-    public void Move(PixelPoint point)
+    public void Move(PixelPoint point, PixelRect? component = null)
     {
         if (_anchor is { } anchor && (_dragging || ReachedDragThreshold(anchor, point)))
         {
@@ -19,6 +19,10 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
             _region = bounds.IsEmpty ? null : bounds;
             return;
         }
+
+        _window = component?.Intersect(desktop);
+        if (_window is { IsEmpty: false })
+            return;
 
         _window = null;
         foreach (var window in windowsInZOrder)
@@ -31,11 +35,11 @@ public sealed class CaptureSelection(PixelRect desktop, IReadOnlyList<PixelRect>
         }
     }
 
-    public void Press(PixelPoint point, int dragThreshold)
+    public void Press(PixelPoint point, int dragThreshold, PixelRect? component = null)
     {
         _anchor = point;
         _dragThreshold = dragThreshold;
-        Move(point);
+        Move(point, component);
     }
 
     public (PixelRect? Region, bool Clicked) Release(PixelPoint point)

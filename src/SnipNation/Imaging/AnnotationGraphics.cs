@@ -175,7 +175,7 @@ internal static partial class AnnotationGraphics
         var typeface = new Typeface(TextFont(annotation.Font), FontStyles.Normal,
             annotation.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
         var text = new FormattedText(annotation.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            typeface, annotation.Size, brush, 1);
+            typeface, Math.Max(1, annotation.Size), brush, 1);
         if (width is { } constraint)
         {
             text.MaxTextWidth = constraint;

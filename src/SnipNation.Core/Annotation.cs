@@ -126,9 +126,13 @@ public sealed record AnnotationStyle(uint Argb, double Size, StrokePattern Patte
     NumberShape Marker = NumberShape.Circle, ConnectorStyle Connector = ConnectorStyle.Straight,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ObscureFilter Filter = ObscureFilter.Cover,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ControlStyle? Control = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] SpeechBubbleShape Bubble = SpeechBubbleShape.RoundedRectangle)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] SpeechBubbleShape Bubble = SpeechBubbleShape.RoundedRectangle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ReferenceScale = null)
 {
-    internal bool IsValidFor(AnnotationKind kind) => double.IsFinite(Size) && Size > 0 && Enum.IsDefined(Pattern) &&
+    public const int MaximumSize = 1000;
+
+    internal bool IsValidFor(AnnotationKind kind) => double.IsFinite(Size) && Size >= 0 &&
+        (ReferenceScale is null or (>= 0.5 and <= 4)) && Enum.IsDefined(Pattern) &&
         Enum.IsDefined(Arrowhead) && Enum.IsDefined(Font) && Enum.IsDefined(Frame) &&
         Enum.IsDefined(Marker) && Enum.IsDefined(Connector) && Enum.IsDefined(Filter) &&
         Enum.IsDefined(Bubble) && (kind == AnnotationKind.SpeechBubble || Bubble == SpeechBubbleShape.RoundedRectangle) &&

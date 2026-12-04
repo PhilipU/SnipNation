@@ -54,7 +54,7 @@ internal static partial class AnnotationGraphics
         var font = new Typeface(annotation.Font == AnnotationFont.SansSerif ? WindowsControlFont : TextFont(annotation.Font),
             FontStyles.Normal, annotation.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
         var ink = new SolidColorBrush(ToColor(annotation.Argb));
-        var size = Math.Clamp(annotation.Size, 8, 64);
+        var size = Math.Max(1, annotation.Size);
 
         context.PushTransform(new MatrixTransform(scale, 0, 0, scale, bounds.X, bounds.Y));
         context.PushClip(new RectangleGeometry(area));
