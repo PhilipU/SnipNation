@@ -36,7 +36,7 @@ Use **Select** to move an element or drag its handles to resize and rotate it. H
 
 Right-click an empty area of the gallery and choose **Open folder in File Explorer** to see your saved screenshots. Open **Settings** from the same menu or the gallery footer to choose a screenshot folder, switch between the default **Light** theme and **Dark**, manage updates, or register **Print Screen** again. The **Beta** channel offers the newest version from both stable and beta releases. The footer shows your current version, any available update, and the date of the last installed update once known. It also warns if Windows blocks automatic updates. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
 
-[Connect SnipNation to an MCP client](MCP.md)
+[Illustrated user guide](https://github.com/philipthamm/SnipNation/wiki) · [Connect SnipNation to an MCP client](MCP.md)
 
 ## Screenshots
 

@@ -20,6 +20,8 @@ GitHub Actions renders the capture, gallery, editor, and settings views on Windo
 
 When an interface change affects a screenshot, check the result and update the sample content in `tools/SnipNation.Screenshots` if needed. Use the Lorem Ipsum document with its own paper and ink colors. Show the toolbar and the resulting annotations, including the open preset pickers for Arrow, Highlight, Text, Frame, Numbering, Obscure, and Windows controls. Show a composed dialog, inline text editing, the crop handles, a tool settings dropdown, and the handles and settings for a pasted document excerpt.
 
+The [user guide](https://github.com/philipthamm/SnipNation/wiki) also uses this branch for app screenshots, including the region selection and the exported example. Its release download illustration is a browser screenshot.
+
 To produce the same images on Windows after building, run the following command.
 
 ```powershell
