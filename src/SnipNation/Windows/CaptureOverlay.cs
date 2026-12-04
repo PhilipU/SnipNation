@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -11,12 +12,14 @@ namespace SnipNation.Windows;
 internal sealed class CaptureOverlay : Window
 {
     private readonly OverlayDrawing _drawing;
+    private readonly CaptureGuides _guides;
 
     internal CaptureOverlay(MonitorFrame frame)
     {
         MonitorBounds = frame.Bounds;
         _drawing = new OverlayDrawing(frame);
-        Content = _drawing;
+        _guides = new CaptureGuides(frame.Bounds) { IsHitTestVisible = false };
+        Content = new Grid { Children = { _drawing, _guides } };
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
@@ -31,7 +34,11 @@ internal sealed class CaptureOverlay : Window
 
     internal PixelRect MonitorBounds { get; }
 
-    internal void DrawSelection(PixelRect? selection) => _drawing.DrawSelection(selection);
+    internal void DrawSelection(PixelRect? selection, PixelPoint cursor)
+    {
+        _drawing.DrawSelection(selection);
+        _guides.Move(MonitorBounds.Contains(cursor) ? cursor : null);
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -85,6 +92,46 @@ internal sealed class CaptureOverlay : Window
             context.DrawGeometry(Shade, null, shade);
             context.DrawRectangle(null, _outlineBacking, highlight);
             context.DrawRectangle(null, _outline, highlight);
+        }
+    }
+
+    private sealed class CaptureGuides(PixelRect bounds) : FrameworkElement
+    {
+        private readonly Pen _dash = new(Brand.BrushFor("InkBrush"), 1)
+        {
+            DashCap = PenLineCap.Flat,
+            DashStyle = DashStyles.Dash
+        };
+        private readonly Pen _backing = new(Brand.BrushFor("PaneBrush"), 3)
+        {
+            DashCap = PenLineCap.Flat,
+            DashStyle = new DashStyle([2d / 3, 2d / 3], 0)
+        };
+        private PixelPoint? _cursor;
+
+        internal void Move(PixelPoint? cursor)
+        {
+            if (_cursor == cursor)
+                return;
+            _cursor = cursor;
+            InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext context)
+        {
+            if (_cursor is not { } cursor)
+                return;
+
+            var x = (cursor.X - bounds.X) * RenderSize.Width / bounds.Width;
+            var y = (cursor.Y - bounds.Y) * RenderSize.Height / bounds.Height;
+            var left = new Point(0, y);
+            var right = new Point(RenderSize.Width, y);
+            var top = new Point(x, 0);
+            var bottom = new Point(x, RenderSize.Height);
+            context.DrawLine(_backing, left, right);
+            context.DrawLine(_backing, top, bottom);
+            context.DrawLine(_dash, left, right);
+            context.DrawLine(_dash, top, bottom);
         }
     }
 }

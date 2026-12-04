@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -9,6 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using SnipNation.Core;
 using SnipNation.Editor;
 using SnipNation.Gallery;
@@ -560,7 +562,8 @@ public partial class ScreenshotApp
         owner.Close();
     }
 
-    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent, string running, string available)
+    private static void VerifyGallery(GalleryWindow gallery, IReadOnlyList<CaptureFile> recent, string running, string available,
+        string updated)
     {
         var list = (ListBox)gallery.FindName("PreviewList");
         var settingsOpened = false;
@@ -591,25 +594,26 @@ public partial class ScreenshotApp
         if (total.Text != "42 screenshots")
             throw new InvalidOperationException("The gallery count did not show the complete history.");
         var status = (TextBlock)gallery.FindName("UpdateStatus");
-        if (status.Text != $"{running}\nUp to date")
-            throw new InvalidOperationException("The gallery did not show the running version.");
+        var date = $"\nUpdated {updated}";
+        if (status.Text != $"{running}\nUp to date{date}")
+            throw new InvalidOperationException("The gallery did not show the running version and local update date.");
 
         gallery.SetUpdateState(UpdateState.Downloading, available);
         var update = (Button)gallery.FindName("CheckUpdatesButton");
-        if (update.IsEnabled || status.Text != $"{running} → {available}\nDownloading update…")
+        if (update.IsEnabled || status.Text != $"{running} → {available}\nDownloading update…{date}")
             throw new InvalidOperationException("The gallery did not show both versions while downloading an update.");
 
         gallery.SetUpdateState(UpdateState.Available, available);
         Click(gallery, "CheckUpdatesButton");
         if (!restartRequested || AutomationProperties.GetName(update) != "Restart to update" ||
-            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready")
+            !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("apply")) || status.Text != $"{running} → {available}\nUpdate ready{date}")
             throw new InvalidOperationException("The gallery did not show or route the restart checkmark.");
         gallery.SetUpdateState(UpdateState.Blocked);
-        if (update.IsEnabled || status.Text != $"{running}\nAutomatic updates blocked" ||
+        if (update.IsEnabled || status.Text != $"{running}\nAutomatic updates blocked{date}" ||
             !ReferenceEquals(update.Content, SvgIconExtension.GetIcon("warning")))
             throw new InvalidOperationException("The gallery did not warn that Windows blocked automatic updates.");
         gallery.SetUpdateState(UpdateState.UpToDate);
-        if (status.Text != $"{running}\nUp to date")
+        if (status.Text != $"{running}\nUp to date{date}")
             throw new InvalidOperationException("The gallery kept showing an unavailable update.");
         list.SelectedIndex = -1;
 
@@ -972,6 +976,116 @@ public partial class ScreenshotApp
         }
         Console.WriteLine("Verified single-click monitor capture and double-click desktop capture.");
 
+    }
+
+    private static async Task VerifyCaptureCancellation()
+    {
+        var existingCursor = NativeMethods.GetCursorPos(out var cursor);
+        var elapsed = Stopwatch.StartNew();
+        var desktop = await DesktopSnapshot.TakeForSelectionAsync(galleryWasVisible: true);
+        var lookup = new TaskCompletionSource<IReadOnlyList<DesktopWindow>>();
+        var snapshot = new DesktopSnapshot(desktop.Frames.ToArray(), []) { PendingWindows = lookup.Task };
+        var primary = DesktopSnapshot.Displays().Single(display => display.Primary).Bounds;
+        var x = primary.X + primary.Width / 2;
+        var y = primary.Y + primary.Height / 2;
+        try
+        {
+            foreach (var escape in new[] { true, false })
+            {
+                foreach (var gesture in new[] { "hover", "drag", "click" })
+                {
+                    SetCursorPos(x, y);
+                    using (var session = new CaptureSession(snapshot, Current.Dispatcher))
+                    {
+                        var result = session.Show();
+                        await Dispatcher.Yield(DispatcherPriority.Input);
+                        if (escape && gesture == "hover")
+                            Console.WriteLine($"Capture overlay interactive in {elapsed.ElapsedMilliseconds} ms with window discovery pending.");
+
+                        var active = Current.Windows.OfType<CaptureOverlay>().Single(overlay => overlay.MonitorBounds == primary);
+                        if (gesture == "drag")
+                        {
+                            mouse_event(0x0002, 0, 0, 0, 0);
+                            await WaitForInput(() => Mouse.Captured == active, "Could not press the capture overlay.");
+                            SetCursorPos(x + 40, y + 40);
+                            await WaitForInput(() => session.Highlight is { Width: > 0, Height: > 0 },
+                                "Could not start a region drag with window discovery pending.");
+                        }
+                        if (gesture == "click")
+                        {
+                            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                            active.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent,
+                                new MouseButtonEventHandler((_, _) => released.TrySetResult()), handledEventsToo: true);
+                            mouse_event(0x0002, 0, 0, 0, 0);
+                            mouse_event(0x0004, 0, 0, 0, 0);
+                            await released.Task.WaitAsync(TimeSpan.FromSeconds(4));
+                        }
+
+                        if (escape)
+                        {
+                            keybd_event(0x1B, 0, 0, 0);
+                            keybd_event(0x1B, 0, 2, 0);
+                        }
+                        else
+                        {
+                            mouse_event(0x0008, 0, 0, 0, 0);
+                            mouse_event(0x0010, 0, 0, 0, 0);
+                        }
+                        if (await result.WaitAsync(TimeSpan.FromSeconds(4)) is not null)
+                            throw new InvalidOperationException($"Capture returned an image after cancelling a {gesture}.");
+                    }
+
+                    mouse_event(0x0004, 0, 0, 0, 0);
+                    if (Current.Windows.OfType<CaptureOverlay>().Any(overlay => overlay.IsVisible) || Mouse.Captured is CaptureOverlay)
+                        throw new InvalidOperationException("Cancelling left a capture overlay or mouse grab active.");
+                }
+            }
+        }
+        finally
+        {
+            lookup.SetResult([]);
+            mouse_event(0x0004, 0, 0, 0, 0);
+            if (existingCursor)
+                SetCursorPos(cursor.X, cursor.Y);
+        }
+        Console.WriteLine("Verified Escape and right-click cancellation while hovering, dragging, and waiting on a click.");
+
+        static async Task WaitForInput(Func<bool> ready, string error)
+        {
+            var deadline = Environment.TickCount64 + 4000;
+            while (!ready())
+            {
+                if (Environment.TickCount64 >= deadline)
+                    throw new InvalidOperationException(error);
+                await Task.Delay(20);
+            }
+        }
+    }
+
+    private static void VerifyLastInstalledUpdate()
+    {
+        const string setting = "LastInstalledUpdate";
+        using var settings = Registry.CurrentUser.CreateSubKey(@"Software\SnipNation");
+        var original = settings.GetValue(setting);
+        try
+        {
+            settings.DeleteValue(setting, throwOnMissingValue: false);
+            if (UserSettings.LoadLastUpdate() is not null)
+                throw new InvalidOperationException("A fresh installation showed a previously installed update date.");
+
+            var before = DateTimeOffset.UtcNow;
+            UserSettings.RecordInstalledUpdate();
+            if (UserSettings.LoadLastUpdate() is not { } lastUpdate || lastUpdate < before || lastUpdate > DateTimeOffset.UtcNow)
+                throw new InvalidOperationException("The installed update date was not retained.");
+        }
+        finally
+        {
+            if (original is null)
+                settings.DeleteValue(setting, throwOnMissingValue: false);
+            else
+                settings.SetValue(setting, original);
+        }
+        Console.WriteLine("Verified persistent update timestamps and the unknown update date.");
     }
 
     private static async Task VerifyPrintScreen()

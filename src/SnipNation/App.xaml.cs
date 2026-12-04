@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Editor;
@@ -50,7 +51,7 @@ public partial class App : Application
         Brand.ApplyTheme(preferences.Theme);
         _updates = StartupUpdates ?? new UpdateService(VelopackLocator.Current, preferences.UpdateChannel, preferences.AutomaticUpdates);
         _store = new CaptureStore(preferences.ScreenshotFolder ?? UserSettings.DefaultCaptureFolder);
-        _gallery = new GalleryWindow(_updates.RunningVersion);
+        _gallery = new GalleryWindow(_updates.RunningVersion, UserSettings.LoadLastUpdate());
         UserSettings.RememberWindowSize(_gallery, "GallerySize");
         _gallery.CaptureRequested += StartCapture;
         _gallery.OpenImageRequested += () => _ = OpenImageAsync(_gallery);
@@ -364,8 +365,9 @@ public partial class App : Application
     {
         if (!_exiting && !_dialogOpen && _captureTask is not { IsCompleted: false })
         {
+            var elapsed = Stopwatch.StartNew();
             SelectCaptureFolder(UserSettings.CaptureFolder);
-            _captureTask = CaptureAsync();
+            _captureTask = CaptureAsync(elapsed);
             await _captureTask;
             ApplyUpdateIfIdle();
         }
@@ -384,22 +386,31 @@ public partial class App : Application
         _ = LoadHistoryAsync(replace: refresh);
     }
 
-    private async Task CaptureAsync()
+    private async Task CaptureAsync(Stopwatch elapsed)
     {
         var store = _store;
         var foreground = NativeMethods.GetForegroundWindow();
         if (foreground == _gallery.Handle)
             foreground = _gallery.PreviousForeground;
+        var galleryWasVisible = _gallery.IsVisible;
         _gallery.Hide();
 
         try
         {
-            var snapshot = DesktopSnapshot.Take();
+            var snapshot = await DesktopSnapshot.TakeForSelectionAsync(galleryWasVisible);
+            if (_exiting || _stopping.IsCancellationRequested)
+                return;
+
+            var snapshotTime = elapsed.Elapsed.TotalMilliseconds;
             PixelRect? selection;
             using (var session = new CaptureSession(snapshot, Dispatcher))
             {
                 _session = session;
-                selection = await session.Show();
+                var result = session.Show();
+                await Dispatcher.Yield(DispatcherPriority.Input);
+                Trace.TraceInformation("Capture overlay ready in {0:F0} ms (desktop snapshot: {1:F0} ms).",
+                    elapsed.Elapsed.TotalMilliseconds, snapshotTime);
+                selection = await result;
             }
             _session = null;
             if (selection is not { } bounds)

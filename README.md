@@ -20,7 +20,7 @@ SnipNation is a screenshot tool for Windows 11. Capture and annotate screenshots
 Download the [Stable installer](https://github.com/philipthamm/SnipNation/releases/latest/download/SnipNation-win-Setup.exe).
 
 1. Press **Print Screen**, or click the SnipNation icon in the system tray and choose **New Screenshot**.
-2. Click a green outline to capture the highlighted window or control. Hold **Shift** to snap to whole windows. Click an unmarked area to capture its monitor, double-click to capture all monitors, or drag and release to capture a region. Press **Esc** to cancel.
+2. Click a green outline to capture the highlighted window or control. Hold **Shift** to snap to whole windows. Click an unmarked area to capture its monitor, double-click to capture all monitors, or drag and release to capture a region. Dashed guides follow the pointer to the monitor edges. Press **Esc** or right-click to cancel.
 3. Paste the screenshot with **Ctrl+V**, or double-click it in the tray gallery to edit it. Drag image files into the gallery to import them or onto the editor canvas to insert them as overlays. Drag a gallery thumbnail into File Explorer to copy the edited screenshot as a PNG. The newest image appears last. Scroll with the mouse wheel and hold **Ctrl** to resize thumbnails. Drag the gallery header to snap it to a screen edge and drag a side or corner to resize it. Click outside the gallery or switch to another window to hide it.
 4. Pick one of the 12 presets for an annotation tool. Presets scale with the image. With **Text**, click to use the preset font size or drag a box to set the initial size and wrapping width. Drag the box handles to make room for text while keeping the font size. Click an existing annotation or press **Esc** to return to **Select**. With **Obscure**, drag over a region to blur or pixelate it. Right-click an annotation for **Settings**, **Copy**, or **Remove**. Settings preview changes on the image. Type a pixel value from 0 to 1,000 or use **↑** and **↓** to change it by one pixel.
 5. Zoom around the pointer with the mouse wheel over the image or surrounding canvas. You can also use **Ctrl+Plus** and **Ctrl+Minus**. To crop, choose **Crop image**, drag the sides or corners inward, and press **Enter**.
@@ -34,7 +34,7 @@ Choose **Windows controls**, pick a preset, and click or drag to place it. In **
 
 Use **Select** to move an element or drag its handles to resize and rotate it. Hold **Ctrl** while resizing to change its proportions. Drag either endpoint to adjust a selected arrow or line. Hold **Shift** while drawing an arrow or line to snap to 45° increments. **Ctrl+C** copies the selected element and **Ctrl+V** pastes it as an editable element. **Ctrl+V** also pastes images from other apps.
 
-Right-click an empty area of the gallery and choose **Open folder in File Explorer** to see your saved screenshots. Open **Settings** from the same menu or the gallery footer to choose a screenshot folder, switch between the default **Light** theme and **Dark**, manage updates, or register **Print Screen** again. The **Beta** channel offers the newest version from both stable and beta releases. The footer shows your current version, any available update, and a warning if Windows blocks automatic updates. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
+Right-click an empty area of the gallery and choose **Open folder in File Explorer** to see your saved screenshots. Open **Settings** from the same menu or the gallery footer to choose a screenshot folder, switch between the default **Light** theme and **Dark**, manage updates, or register **Print Screen** again. The **Beta** channel offers the newest version from both stable and beta releases. The footer shows your current version, any available update, and the date of the last installed update once known. It also warns if Windows blocks automatic updates. With automatic updates enabled, SnipNation installs ready updates and restarts when capture and editing are idle. Click the checkmark in the gallery to apply a ready update manually.
 
 [Connect SnipNation to an MCP client](MCP.md)
 
@@ -47,8 +47,8 @@ Right-click an empty area of the gallery and choose **Open folder in File Explor
 ![SnipNation editor in a window above the Windows 11 taskbar](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/desktop-editor.png)
 
 <p>
-  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/capture.png" width="500" alt="SnipNation outlining a window for capture">
-  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots and both the current and available versions in the footer">
+  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/capture.png" width="500" alt="SnipNation outlining a window with dashed guides extending to the edges of the monitor">
+  <img src="https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/gallery.png" width="280" alt="SnipNation tray gallery with recent screenshots, the current and available versions, and the last installed update date">
 </p>
 
 ![SnipNation settings with theme, screenshot folder, update, and Print Screen options](https://raw.githubusercontent.com/philipthamm/SnipNation/readme-screenshots/settings.png)
