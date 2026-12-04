@@ -104,7 +104,10 @@ try {
     $filterNames = @($obscurePresets.style.filter | Sort-Object -Unique)
     Assert-Result ($obscurePresets.Count -eq 12 -and $filterNames.Count -eq 6 -and $filterNames -notcontains 'cover') 'Obscure presets should contain only blur and pixelation filters.'
     $null = Invoke-Tool 'save_preset' @{ kind = 'obscure'; preset = 5; style = @{ filter = 'cover' } } -ExpectError
-    $null = Invoke-Tool 'save_preset' @{ kind = 'obscure'; preset = 5; style = @{ filter = 'pixelate'; size = 0 } } -ExpectError
+    $null = Invoke-Tool 'save_preset' @{ kind = 'obscure'; preset = 5; style = @{ filter = 'pixelate'; size = 1001 } } -ExpectError
+    $null = Invoke-Tool 'save_preset' @{ kind = 'obscure'; preset = 5; style = @{ filter = 'pixelate'; size = 0 } }
+    $savedPresets = (Invoke-Tool 'list_presets' @{ kind = 'obscure' }).structuredContent.presets
+    Assert-Result ($savedPresets[4].style.size -eq 0) 'The zero-pixel filter strength was not saved.'
     $controlPresets = (Invoke-Tool 'list_presets' @{ kind = 'control' }).structuredContent.presets
     $controlShapes = @($controlPresets.style.control.shape | Sort-Object -Unique)
     Assert-Result ($controlPresets.Count -eq 12 -and $controlShapes.Count -eq 12) 'The Windows control shapes are unavailable.'
