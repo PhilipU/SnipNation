@@ -17,8 +17,8 @@ namespace SnipNation;
 public partial class App : Application
 {
     private readonly ToolPresets _presets = new(UserSettings.PresetFolder);
-    private readonly Dictionary<CaptureFile, EditorWindow> _editors = [];
-    private readonly HashSet<CaptureFile> _opening = [];
+    private readonly Dictionary<string, EditorWindow> _editors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _opening = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _stopping = new();
     private UpdateService _updates = null!;
     private CaptureStore _store = null!;
@@ -505,12 +505,8 @@ public partial class App : Application
         _dialogOpen = true;
         try
         {
-            SelectCaptureFolder(UserSettings.CaptureFolder);
-            if (await Images.ImportFromDialogAsync(owner, _store) is { } capture)
-            {
-                _ = LoadHistoryAsync();
-                await EditAsync(capture);
-            }
+            if (Images.PickFile(owner) is { } path)
+                await EditAsync(path, _store.FindByOriginalPath(path), owner);
         }
         finally
         {
@@ -545,12 +541,14 @@ public partial class App : Application
         return imported > 0;
     }
 
-    private async Task EditAsync(CaptureFile capture)
+    private Task EditAsync(CaptureFile capture) => EditAsync(capture.OriginalPath, capture);
+
+    private async Task EditAsync(string path, CaptureFile? capture = null, Window? owner = null)
     {
         if (_exiting)
             return;
 
-        if (_editors.TryGetValue(capture, out var existing))
+        if (_editors.TryGetValue(path, out var existing))
         {
             _gallery.Hide();
             if (existing.WindowState == WindowState.Minimized)
@@ -558,30 +556,40 @@ public partial class App : Application
             existing.Activate();
             return;
         }
-        if (!_opening.Add(capture))
+        if (!_opening.Add(path))
             return;
 
         try
         {
-            var document = await Task.Run(() => (Image: Images.Read(capture.OriginalPath), Saved: CaptureStore.ReadEdits(capture)));
-            if (_exiting)
-                return;
-
-            var editor = new EditorWindow(capture, document.Image, document.Saved, _presets);
+            EditorWindow editor;
+            if (capture is null)
+            {
+                var image = await Images.OpenExternalAsync(owner ?? _gallery, path);
+                if (_exiting || image is null)
+                    return;
+                editor = new EditorWindow(image, _presets);
+            }
+            else
+            {
+                var document = await Task.Run(() => (Image: Images.Read(path), Saved: CaptureStore.ReadEdits(capture)));
+                if (_exiting)
+                    return;
+                editor = new EditorWindow(capture, document.Image, document.Saved, _presets);
+                var captureFolder = Path.GetDirectoryName(capture.DirectoryPath);
+                editor.Saved += () =>
+                {
+                    if (string.Equals(captureFolder, _store.DirectoryPath, StringComparison.OrdinalIgnoreCase))
+                        _gallery.AddOrUpdate(capture, ReadPreview(capture));
+                };
+            }
             UserSettings.RememberWindowSize(editor, UserSettings.EditorSize, constrainToPrimary: false);
             editor.OpenImageRequested += () => _ = OpenImageAsync(editor);
-            var captureFolder = Path.GetDirectoryName(capture.DirectoryPath);
-            editor.Saved += () =>
-            {
-                if (string.Equals(captureFolder, _store.DirectoryPath, StringComparison.OrdinalIgnoreCase))
-                    _gallery.AddOrUpdate(capture, ReadPreview(capture));
-            };
             editor.Closed += (_, _) =>
             {
-                _editors.Remove(capture);
+                _editors.Remove(path);
                 _ = Dispatcher.InvokeAsync(ApplyUpdateIfIdle);
             };
-            _editors.Add(capture, editor);
+            _editors.Add(path, editor);
             _gallery.Hide();
             editor.Show();
             editor.Activate();
@@ -593,7 +601,7 @@ public partial class App : Application
         }
         finally
         {
-            _opening.Remove(capture);
+            _opening.Remove(path);
             ApplyUpdateIfIdle();
         }
     }

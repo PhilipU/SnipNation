@@ -26,7 +26,7 @@ internal enum CaptureTarget
 internal sealed class ScreenshotTools(Dispatcher dispatcher)
 {
     private readonly ToolPresets _presets = new(UserSettings.PresetFolder);
-    private readonly Dictionary<CaptureFile, EditorWindow> _editors = [];
+    private readonly Dictionary<string, EditorWindow> _editors = new(StringComparer.OrdinalIgnoreCase);
     private bool _selecting;
 
     [McpServerTool(Name = "list_capture_targets", ReadOnly = true)]
@@ -242,28 +242,35 @@ internal sealed class ScreenshotTools(Dispatcher dispatcher)
         return McpHost.Result(new { Id = id, Opened = true });
     }, cancellationToken);
 
-    private void ShowEditor(CaptureFile capture)
+    private void ShowEditor(CaptureFile capture) => ShowEditor(capture.OriginalPath, () => new EditorWindow(capture,
+        Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets));
+
+    private void ShowEditor(string path, Func<EditorWindow> createEditor)
     {
         Brand.ApplyTheme(UserSettings.LoadPreferences().Theme);
-        if (!_editors.TryGetValue(capture, out var editor))
+        if (!_editors.TryGetValue(path, out var editor))
         {
             var activity = UserSettings.OpenUpdateLock(FileShare.ReadWrite);
             try
             {
-                editor = new EditorWindow(capture, Images.Read(capture.OriginalPath), CaptureStore.ReadEdits(capture), _presets);
+                editor = createEditor();
                 UserSettings.RememberWindowSize(editor, UserSettings.EditorSize, constrainToPrimary: false);
                 editor.OpenImageRequested += async () =>
                 {
-                    if (await Images.ImportFromDialogAsync(editor, CurrentStore()) is { } imported)
-                        ShowEditor(imported);
+                    if (Images.PickFile(editor) is not { } file)
+                        return;
+                    if (CurrentStore().FindByOriginalPath(file) is { } existingCapture)
+                        ShowEditor(existingCapture);
+                    else if (await Images.OpenExternalAsync(editor, file) is { } image)
+                        ShowEditor(file, () => new EditorWindow(image, _presets));
                 };
                 editor.Closed += (_, _) =>
                 {
-                    _editors.Remove(capture);
+                    _editors.Remove(path);
                     activity.Dispose();
                 };
                 editor.Show();
-                _editors.Add(capture, editor);
+                _editors.Add(path, editor);
             }
             catch
             {

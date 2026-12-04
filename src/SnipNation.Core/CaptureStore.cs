@@ -64,6 +64,13 @@ public sealed class CaptureStore(string root)
         return File.Exists(capture.OriginalPath) ? capture : null;
     }
 
+    public CaptureFile? FindByOriginalPath(string path)
+    {
+        var id = Path.GetFileName(Path.GetDirectoryName(path));
+        return id is not null && Find(id) is { } capture &&
+            string.Equals(path, capture.OriginalPath, StringComparison.OrdinalIgnoreCase) ? capture : null;
+    }
+
     public IReadOnlyList<CaptureFile> Recent(int limit, string? before = null) => Recent(ExistingCaptures(), limit, before);
 
     public (int Total, IReadOnlyList<CaptureFile> Recent) ReadHistory(int limit)

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using SnipNation.Branding;
 using SnipNation.Core;
 using SnipNation.Editor;
@@ -12,6 +13,71 @@ namespace SnipNation.Screenshots;
 
 public partial class ScreenshotApp
 {
+    private static async Task VerifyLiveElementStyle(BitmapSource page, CaptureStore store, ToolPresets presets)
+    {
+        var capture = store.SaveCapture(stream => Images.SavePng(page, stream));
+        var editor = new EditorWindow(capture, page, CaptureStore.ReadEdits(capture), presets);
+        ShowForScreenshot(editor);
+        var number = new Annotation(AnnotationKind.Number, [new(100, 100)], 0xFFE52C40, 42, Number: 1);
+        editor.InsertAnnotation(number);
+        Click(editor, "SaveButton");
+        var initial = CaptureStore.ReadEdits(capture);
+        var surface = (EditorSurface)((Decorator)editor.FindName("CanvasHost")).Child;
+        var settings = (MenuItem)surface.ContextMenu.Items[0];
+        var original = Preview();
+
+        await EditStyle(apply: false);
+        if (!original.SequenceEqual(Preview()) || ((Button)editor.FindName("SaveButton")).IsEnabled)
+            throw new InvalidOperationException("Cancelling settings did not restore the appearance and clean document.");
+
+        await EditStyle(apply: true);
+        Click(editor, "SaveButton");
+        var saved = CaptureStore.ReadEdits(capture);
+        if (saved.Edits.Annotations.Single() is not { Number: 8, Size: 56 } || saved.Undo.Length != initial.Undo.Length + 1)
+            throw new InvalidOperationException("Applying the preview did not save both changes as one undo step.");
+        Click(editor, "UndoButton");
+        editor.Close();
+        if (CaptureStore.LoadEdits(capture).Annotations.Single() is not { Number: 1, Size: 42 })
+            throw new InvalidOperationException("Undo did not restore the element from before the live preview.");
+        Console.WriteLine("Verified live canvas previews for number and size, cancellation, and a single undo step.");
+
+        async Task EditStyle(bool apply)
+        {
+            var change = editor.Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = Current.Windows.OfType<AnnotationStyleDialog>().Single();
+                try
+                {
+                    ((TextBox)dialog.FindName("NumberBox")).Text = "8";
+                    var changed = Preview();
+                    if (changed.SequenceEqual(original))
+                        throw new InvalidOperationException("The selected number did not change on the canvas while typing.");
+                    ((TextBox)dialog.FindName("SizeBox")).Text = "56";
+                    if (changed.SequenceEqual(Preview()) || CaptureStore.ReadEdits(capture).Revision != initial.Revision)
+                        throw new InvalidOperationException("The style did not preview on the canvas without saving.");
+                    if (apply)
+                        Click(dialog, "ApplyStyleButton");
+                }
+                finally
+                {
+                    if (dialog.IsVisible)
+                        dialog.Close();
+                }
+            }, DispatcherPriority.ApplicationIdle);
+            settings.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await change.Task;
+        }
+
+        byte[] Preview()
+        {
+            editor.Dispatcher.Invoke(editor.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var bitmap = Render(surface, page.PixelWidth, page.PixelHeight);
+            var pixels = new byte[90 * 90 * 4];
+            bitmap.CopyPixels(new Int32Rect(55, 55, 90, 90), pixels, 90 * 4, 0);
+            return pixels;
+        }
+    }
+
     private static async Task SaveMarkup(BitmapSource page, CaptureStore store, ToolPresets presets, string output, bool ci)
     {
         var bubble = presets.Get(AnnotationKind.SpeechBubble, 0).CreateAnnotation(AnnotationKind.SpeechBubble,

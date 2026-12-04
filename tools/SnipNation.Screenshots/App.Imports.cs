@@ -15,6 +15,71 @@ namespace SnipNation.Screenshots;
 
 public partial class ScreenshotApp
 {
+    private static void VerifyExternalImageSaving(BitmapSource page, string folder, ToolPresets presets)
+    {
+        var path = Path.Combine(folder, "External document.jpeg");
+        CaptureStore.WriteFile(path, stream => Images.SaveJpeg(page, stream));
+        var original = File.ReadAllBytes(path);
+        var source = Images.ReadExternal(path);
+        var editor = new EditorWindow(source, presets);
+        ShowForScreenshot(editor);
+        var first = new Annotation(AnnotationKind.Obscure, [new(60, 48), new(112, 90)], 0xFF5C2ECE, 1);
+        var second = first with { Points = [new(150, 48), new(202, 90)], Argb = 0xFF0BA550 };
+        editor.InsertAnnotation(first);
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Click(editor, "SaveButton");
+            editor.Close();
+            if (!editor.IsVisible || !((Button)editor.FindName("SaveButton")).IsEnabled ||
+                ((TextBlock)editor.FindName("StatusText")).Visibility != Visibility.Visible ||
+                !original.SequenceEqual(File.ReadAllBytes(path)))
+                throw new InvalidOperationException("A failed external save lost the file or the pending edit.");
+        }
+
+        Click(editor, "SaveButton");
+        var saved = Images.ReadExternal(path);
+        if (saved.Format != source.Format || original.SequenceEqual(File.ReadAllBytes(path)) ||
+            !Matches(saved.Bitmap, 86, 0xFF5C2ECE))
+            throw new InvalidOperationException("Save did not replace the original JPEG with the edited image.");
+
+        editor.InsertAnnotation(second);
+        editor.Close();
+        saved = Images.ReadExternal(path);
+        if (editor.IsVisible || saved.Format != source.Format || !Matches(saved.Bitmap, 86, 0xFF5C2ECE) ||
+            !Matches(saved.Bitmap, 176, 0xFF0BA550) || Directory.GetFiles(folder, "External document*").Length != 1)
+            throw new InvalidOperationException("Closing did not save both edits to the same external file.");
+
+        var tiff = Path.Combine(folder, "Multipage.tiff");
+        CaptureStore.WriteFile(tiff, stream =>
+        {
+            var encoder = new TiffBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(page));
+            encoder.Frames.Add(BitmapFrame.Create(page));
+            encoder.Save(stream);
+        });
+        try
+        {
+            Images.ReadExternal(tiff);
+            throw new InvalidOperationException("A multi-page TIFF was opened for single-frame replacement.");
+        }
+        catch (NotSupportedException)
+        {
+            using var stream = File.OpenRead(tiff);
+            if (new TiffBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Count != 2)
+                throw new InvalidOperationException("Checking a multi-page TIFF for external editing lost pages.");
+        }
+        Console.WriteLine("Verified in-place JPEG saves, safe retry after a file lock, and protection for multi-page images.");
+
+        static bool Matches(BitmapSource image, int x, uint argb)
+        {
+            var pixel = ReadPixel(image, new Int32Rect(x, 69, 1, 1));
+            return Math.Abs(pixel[0] - (int)(argb & 255)) <= 8 &&
+                Math.Abs(pixel[1] - (int)((argb >> 8) & 255)) <= 8 &&
+                Math.Abs(pixel[2] - (int)((argb >> 16) & 255)) <= 8;
+        }
+    }
+
     private static async Task VerifyImageFileDrops(BitmapSource page, CaptureStore store, ToolPresets presets)
     {
         var image = store.SaveCapture(stream => Images.SavePng(page, stream));

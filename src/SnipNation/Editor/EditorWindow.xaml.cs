@@ -18,7 +18,8 @@ namespace SnipNation.Editor;
 public partial class EditorWindow : Window
 {
     private const double ZoomStep = 1.25;
-    private readonly CaptureFile _capture;
+    private readonly CaptureFile? _capture;
+    private readonly ExternalImage? _externalImage;
     private readonly BitmapSource _original;
     private readonly EditorSurface _surface;
     private readonly ScaleTransform _scale = new(1, 1);
@@ -33,6 +34,7 @@ public partial class EditorWindow : Window
     private int _selected = -1;
     private ImagePoint? _anchor;
     private Annotation? _preview;
+    private Annotation? _stylePreview;
     private AnnotationStyle? _gestureStyle;
     private int _gestureNumber;
     private int _clickTarget = -1;
@@ -44,7 +46,14 @@ public partial class EditorWindow : Window
     private bool _fit = true;
     private bool _applying;
 
-    internal EditorWindow(CaptureFile capture, BitmapSource original, SavedCaptureEdits document, ToolPresets presets)
+    internal EditorWindow(ExternalImage image, ToolPresets presets)
+        : this(null, image.Bitmap, new SavedCaptureEdits(new CaptureEdits([]), "0"), presets)
+    {
+        _externalImage = image;
+        Title = $"{Path.GetFileName(image.Path)} – SnipNation";
+    }
+
+    internal EditorWindow(CaptureFile? capture, BitmapSource original, SavedCaptureEdits document, ToolPresets presets)
     {
         _capture = capture;
         _original = original;
@@ -465,7 +474,8 @@ public partial class EditorWindow : Window
     {
         var imageChanged = edits.Crop != _edits.Crop;
         _edits = edits;
-        _isDirty = edits != _saved.Edits || !_undo.SequenceEqual(_saved.Undo) || !_redo.SequenceEqual(_saved.Redo);
+        _isDirty = edits != _saved.Edits || (_capture is not null &&
+            (!_undo.SequenceEqual(_saved.Undo) || !_redo.SequenceEqual(_saved.Redo)));
         if (imageChanged)
         {
             _image = Images.Crop(_original, edits.Crop);
@@ -486,7 +496,8 @@ public partial class EditorWindow : Window
             _surface.SetView(Annotations, _textIndex, text with { Text = InlineText.Text }, _textIndex >= 0, _scale.ScaleX,
                 _cropSelection, showSelection: false, showTextBoxHandles: text is { Kind: AnnotationKind.Text, TextWidth: not null });
         else
-            _surface.SetView(Annotations, _selected, _preview, IsTransforming, _scale.ScaleX, _cropSelection);
+            _surface.SetView(Annotations, _selected, _stylePreview ?? _preview, _stylePreview is not null || IsTransforming,
+                _scale.ScaleX, _cropSelection);
     }
 
     private bool Save(bool closing = false)
@@ -496,10 +507,18 @@ public partial class EditorWindow : Window
 
         try
         {
-            var undo = _undo.ToArray();
-            var redo = _redo.ToArray();
-            var revision = CaptureStore.SaveEdits(_capture, _edits, _saved.Revision, undo, redo);
-            _saved = new SavedCaptureEdits(_edits, revision) { Undo = undo, Redo = redo };
+            if (_externalImage is { } external)
+            {
+                Images.SaveExternal(external, Images.Compose(_image, Annotations));
+                _saved = _saved with { Edits = _edits };
+            }
+            else if (_capture is { } capture)
+            {
+                var undo = _undo.ToArray();
+                var redo = _redo.ToArray();
+                var revision = CaptureStore.SaveEdits(capture, _edits, _saved.Revision, undo, redo);
+                _saved = new SavedCaptureEdits(_edits, revision) { Undo = undo, Redo = redo };
+            }
             _isDirty = false;
             SetStatus(null);
             UpdateView();
@@ -513,7 +532,8 @@ public partial class EditorWindow : Window
             SetStatus("This screenshot was edited elsewhere. Reopen it to load the saved edits.");
             return false;
         }
-        catch (Exception error) when (Images.IsFileError(error))
+        catch (Exception error) when (Images.IsFileError(error) ||
+            (_externalImage is not null && error is ArgumentException or InvalidOperationException))
         {
             SetStatus("Could not save the edits.");
             Trace.TraceWarning("Save edits: {0}", error.Message);
@@ -541,7 +561,7 @@ public partial class EditorWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            FileName = "Screenshot",
+            FileName = _externalImage is { } external ? Path.GetFileNameWithoutExtension(external.Path) : "Screenshot",
             Filter = "PNG image (*.png)|*.png|JPEG image (*.jpg;*.jpeg)|*.jpg;*.jpeg",
             AddExtension = true,
             OverwritePrompt = true
@@ -552,8 +572,8 @@ public partial class EditorWindow : Window
         try
         {
             var path = Path.GetFullPath(dialog.FileName);
-            if (string.Equals(path, _capture.OriginalPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(path, _capture.AnnotationPath, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(path, _capture?.OriginalPath ?? _externalImage?.Path, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, _capture?.AnnotationPath, StringComparison.OrdinalIgnoreCase))
             {
                 SetStatus("Choose a different name for the exported image.");
                 return;

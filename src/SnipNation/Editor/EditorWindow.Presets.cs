@@ -162,8 +162,28 @@ public partial class EditorWindow
 
         var annotation = Annotations[_selected];
         var dialog = new AnnotationStyleDialog(this, annotation);
-        if (dialog.ShowDialog() != true)
-            return;
+        var bounds = AnnotationGraphics.Create(annotation).Bounds;
+        var center = bounds.IsEmpty ? new Point(annotation.Points[0].X, annotation.Points[0].Y) :
+            new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+        var position = _surface.TranslatePoint(center, this);
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = Left + (position.X >= ActualWidth / 2 ? 12 : Math.Max(12, ActualWidth - dialog.Width - 12));
+        dialog.Top = Top + 36;
+        dialog.PreviewChanged += preview =>
+        {
+            _stylePreview = preview;
+            UpdateView();
+        };
+        try
+        {
+            if (dialog.ShowDialog() != true)
+                return;
+        }
+        finally
+        {
+            _stylePreview = null;
+            UpdateView();
+        }
 
         var edited = dialog.EditedAnnotation;
         if (edited != annotation)
