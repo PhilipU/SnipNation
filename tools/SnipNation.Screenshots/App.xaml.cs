@@ -133,7 +133,8 @@ public partial class ScreenshotApp : Application
         await SaveEditor(drawing, presets, AnnotationKind.Freehand, output, "editor-drawing.png", desktop);
         await SaveEditor(text, presets, AnnotationKind.Text, output, "editor-text.png", desktop: false);
         SavePresetPickers(drawing, presets, output, ToolPresets.Kinds
-            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure or AnnotationKind.Control)));
+            .Where(kind => kind is not (AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Obscure or AnnotationKind.Control
+                or AnnotationKind.Shape)));
         SavePresetPickers(guides, presets, output, [AnnotationKind.Frame, AnnotationKind.Number]);
         SaveCaptureOverlay(firstPage, output);
         await SaveEditorTools(firstPage, store, presets, output, ci);
@@ -141,6 +142,7 @@ public partial class ScreenshotApp : Application
         await SavePastedImageScreenshots(firstPage, store, presets, output, ci);
         await SaveWindowsControls(firstPage, store, presets, output, ci);
         await SaveMarkup(firstPage, store, presets, output, ci);
+        await SaveFilledShapes(firstPage, store, presets, output, ci);
         if (ci)
         {
             await VerifyDrawingGestures(firstPage, store, presets);
@@ -758,6 +760,7 @@ public partial class ScreenshotApp : Application
                     {
                         AnnotationKind.Text or AnnotationKind.Number => 28,
                         AnnotationKind.SpeechBubble => 20,
+                        AnnotationKind.Shape => 0,
                         _ => 4
                     };
                     var color = kind == AnnotationKind.Highlight ? (colors[position] & 0x00FFFFFF) | 0x73000000 : colors[position];
@@ -774,6 +777,7 @@ public partial class ScreenshotApp : Application
                 AnnotationKind.Highlight => "presets-highlight.png",
                 AnnotationKind.Text => "presets-text.png",
                 AnnotationKind.Frame => "presets-frame.png",
+                AnnotationKind.Shape => "presets-shapes.png",
                 AnnotationKind.Number => "presets-number.png",
                 AnnotationKind.Obscure => "presets-obscure.png",
                 AnnotationKind.Control => "presets-controls.png",
@@ -797,7 +801,7 @@ public partial class ScreenshotApp : Application
             if (tool.Content is not Geometry)
                 throw new InvalidOperationException($"The inactive {kind} tool did not restore its default icon.");
 
-            if (kind is AnnotationKind.Frame or AnnotationKind.Number)
+            if (kind is AnnotationKind.Frame or AnnotationKind.Number or AnnotationKind.Shape)
             {
                 var mark = edits.Edits.Annotations.First(annotation => annotation.Kind == kind);
                 var settings = new AnnotationStyleDialog(editor, mark);

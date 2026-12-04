@@ -99,7 +99,9 @@ try {
     Assert-Result ((Invoke-Tool 'list_screenshots').structuredContent.screenshots[0].id -eq $id) 'The capture is missing from the gallery.'
     $framePresets = (Invoke-Tool 'list_presets' @{ kind = 'frame' }).structuredContent.presets
     Assert-Result ($framePresets.Count -eq 12 -and $framePresets[11].preset -eq 12 -and $framePresets[11].editable) 'The frame presets are unavailable.'
-    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 132) 'The preset list should contain twelve presets for each tool.'
+    $shapePresets = (Invoke-Tool 'list_presets' @{ kind = 'shape' }).structuredContent.presets
+    Assert-Result ($shapePresets.Count -eq 12 -and $shapePresets[8].style.frame -eq 'triangle') 'The filled shape presets are unavailable.'
+    Assert-Result ((Invoke-Tool 'list_presets').structuredContent.presets.Count -eq 144) 'The preset list should contain twelve presets for each tool.'
     $obscurePresets = (Invoke-Tool 'list_presets' @{ kind = 'obscure' }).structuredContent.presets
     $filterNames = @($obscurePresets.style.filter | Sort-Object -Unique)
     Assert-Result ($obscurePresets.Count -eq 12 -and $filterNames.Count -eq 6 -and $filterNames -notcontains 'cover') 'Obscure presets should contain only blur and pixelation filters.'
@@ -126,15 +128,18 @@ try {
         @{ action = 'add'; annotation = @{ kind = 'control'; preset = 5; text = 'Keep a copy'; points = @(@{ x = 24; y = 70 }, @{ x = 143; y = 99 }); style = @{ control = @{ checked = $true } } } }
         @{ action = 'add'; annotation = @{ kind = 'speechBubble'; points = @(@{ x = 130; y = 10 }, @{ x = 260; y = 43 }, @{ x = 170; y = 55 }); style = @{ bubble = 'cloud' } } }
         @{ action = 'add'; annotation = @{ kind = 'eraser'; points = @(@{ x = 10; y = 10 }, @{ x = 46; y = 10 }) } }
+        @{ action = 'add'; annotation = @{ kind = 'shape'; points = @(@{ x = 190; y = 98 }, @{ x = 262; y = 144 }); style = @{ frame = 'hexagon'; color = '#802D70E8' } } }
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $initialRevision; operations = $operations }
     Test-Preview $edited 280 170
     $document = $edited.structuredContent.screenshot
-    Assert-Result ($document.annotations.Count -eq 11 -and $document.nextNumber -eq 2) 'The annotations were not saved.'
+    Assert-Result ($document.annotations.Count -eq 12 -and $document.nextNumber -eq 2) 'The annotations were not saved.'
     Assert-Result ($document.annotations[0].preset -eq 12) 'The twelfth preset was not saved with the annotation.'
     Assert-Result ($document.annotations[0].style.color -eq '#FF4D6CEE') 'The custom color was not applied.'
     Assert-Result ($document.annotations[7].style.size -eq 1) 'The one-pixel filter strength was not saved.'
     Assert-Result ($document.annotations[8].style.control.shape -ceq 'checkBox' -and $document.annotations[8].style.control.checked -eq $true) 'The selected check box did not retain its shape and state.'
+    Assert-Result ($document.annotations[11].kind -eq 'shape' -and $document.annotations[11].style.frame -eq 'hexagon' -and
+        $document.annotations[11].style.color -eq '#802D70E8') 'The filled shape lost its geometry or opacity.'
     Assert-Result ($document.annotations[6].textWidth -eq 100 -and $document.annotations[6].textHeight -eq 32 -and
         $document.annotations[9].style.bubble -eq 'cloud' -and $document.annotations[9].text -eq '' -and
         $document.annotations[10].kind -eq 'eraser') 'The text dimensions, blank cloud bubble, or eraser stroke was lost.'
@@ -148,7 +153,7 @@ try {
     )
     $edited = Invoke-Tool 'edit_screenshot' @{ id = $id; revision = $document.revision; operations = $changes; includePreview = $false }
     $document = $edited.structuredContent.screenshot
-    Assert-Result ($document.annotations.Count -eq 10 -and $document.annotations[0].style.frame -eq 'ellipse') 'An update or removal failed.'
+    Assert-Result ($document.annotations.Count -eq 11 -and $document.annotations[0].style.frame -eq 'ellipse') 'An update or removal failed.'
     Assert-Result ($document.annotations[6].style.filter -eq 'gaussianBlur' -and $document.annotations[6].transform.x -eq 10) 'Editing the filter lost the region or its transform.'
     Assert-Result ($document.annotations[7].text -eq 'Keep an original' -and $document.annotations[7].style.control.checked -eq $false) 'Editing the check box did not update its caption and state.'
     Assert-Result ($document.annotations[8].text -eq 'Choose Save' -and $document.annotations[8].style.bubble -eq 'burst') 'Editing the speech bubble did not update its text and shape.'
@@ -161,7 +166,7 @@ try {
     $reopened = Invoke-Tool 'get_screenshot' @{ id = $id; original = $true }
     Test-Preview $reopened 320 200
     Assert-Result ($reopened.structuredContent.screenshot.revision -eq $document.revision -and
-        $reopened.structuredContent.screenshot.annotations.Count -eq 10) 'A preview or failed edit changed the screenshot.'
+        $reopened.structuredContent.screenshot.annotations.Count -eq 11) 'A preview or failed edit changed the screenshot.'
     Assert-Result ((Get-FileHash -LiteralPath $originalPath).Hash -eq $originalHash) 'The original screenshot changed.'
 
     $null = Invoke-Tool 'copy_screenshot' @{ id = $id }

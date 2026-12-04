@@ -39,6 +39,7 @@ internal sealed record StylePatch(
     bool? Bold = null,
     AnnotationFont? Font = null,
     bool? Outline = null,
+    [property: Description("Geometry for an outlined frame or a filled shape. Set the alpha in color to change fill opacity.")]
     FrameShape? Frame = null,
     NumberShape? Marker = null,
     ConnectorStyle? Connector = null,
@@ -108,7 +109,7 @@ internal sealed record StylePatch(
 
 internal sealed record AnnotationPatch(
     [property: Description("Required for add. Keep the existing kind for update.")] AnnotationKind? Kind = null,
-    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, controls, and obscure regions, two or more for freehand and eraser, one for text, a marker plus an optional target for numbering, and two body corners plus a tail tip for speech bubbles.")]
+    [property: Description("Image pixels before any transform. Use two points for arrows, lines, highlights, frames, filled shapes, controls, and obscure regions, two or more for freehand and eraser, one for text, a marker plus an optional target for numbering, and two body corners plus a tail tip for speech bubbles.")]
     ImagePoint[]? Points = null,
     [property: Description("Preset number from 1 to 12. Defaults to 1 for an added annotation.")] int? Preset = null,
     StylePatch? Style = null,

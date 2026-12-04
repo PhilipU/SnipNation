@@ -79,7 +79,10 @@ internal static partial class AnnotationGraphics
                 DrawSpeechBubble(context, annotation, brush);
                 break;
             case AnnotationKind.Frame:
-                DrawFrame(context, pen, start, ToPoint(points[1]), annotation.Frame);
+                DrawShape(context, null, pen, start, ToPoint(points[1]), annotation.Frame);
+                break;
+            case AnnotationKind.Shape:
+                DrawShape(context, brush, null, start, ToPoint(points[1]), annotation.Frame);
                 break;
             case AnnotationKind.Number:
                 DrawNumber(context, annotation, brush, start);

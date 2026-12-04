@@ -230,7 +230,7 @@ public sealed class CaptureStore(string root)
                 annotation.Points.Length == 2,
             AnnotationKind.Freehand or AnnotationKind.Eraser => annotation.Points.Length >= 2,
             AnnotationKind.Text => annotation.Points.Length == 1,
-            AnnotationKind.Control => annotation.Points is [var a, var b] &&
+            AnnotationKind.Control or AnnotationKind.Shape => annotation.Points is [var a, var b] &&
                 Math.Abs(b.X - a.X) is >= 1 and <= int.MaxValue && Math.Abs(b.Y - a.Y) is >= 1 and <= int.MaxValue,
             AnnotationKind.SpeechBubble => annotation.Points is [var a, var b, _] &&
                 Math.Abs(b.X - a.X) is >= 1 and <= int.MaxValue && Math.Abs(b.Y - a.Y) is >= 1 and <= int.MaxValue,

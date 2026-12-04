@@ -8,7 +8,7 @@ namespace SnipNation.Imaging;
 
 internal static partial class AnnotationGraphics
 {
-    private static void DrawFrame(DrawingContext context, Pen pen, Point start, Point end, FrameShape shape)
+    private static void DrawShape(DrawingContext context, Brush? fill, Pen? pen, Point start, Point end, FrameShape shape)
     {
         var bounds = new Rect(start, end);
         var shorterSide = Math.Min(bounds.Width, bounds.Height);
@@ -16,16 +16,19 @@ internal static partial class AnnotationGraphics
             return;
 
         var radius = Math.Min(24, shorterSide * 0.25);
-        Geometry frame = shape switch
+        var center = new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+        Geometry geometry = shape switch
         {
             FrameShape.RoundedRectangle => new RectangleGeometry(bounds, radius, radius),
-            FrameShape.Circle => new EllipseGeometry(
-                new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2), shorterSide / 2, shorterSide / 2),
-            FrameShape.Cloud => CloudOutline(bounds),
+            FrameShape.Circle => new EllipseGeometry(center, shorterSide / 2, shorterSide / 2),
+            FrameShape.Cloud => CloudOutline(bounds, isFilled: fill is not null),
             FrameShape.Ellipse => new EllipseGeometry(bounds),
+            FrameShape.Triangle => Path(new Point(center.X, bounds.Top), [bounds.BottomRight, bounds.BottomLeft], true),
+            FrameShape.Diamond => NumberMarker(NumberShape.Diamond, bounds, center),
+            FrameShape.Hexagon => NumberMarker(NumberShape.Hexagon, bounds, center),
             _ => new RectangleGeometry(bounds)
         };
-        context.DrawGeometry(null, pen, frame);
+        context.DrawGeometry(fill, pen, geometry);
     }
 
     private static Geometry CloudOutline(Rect bounds, bool isFilled = false)
