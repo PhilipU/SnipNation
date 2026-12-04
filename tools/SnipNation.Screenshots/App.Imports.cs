@@ -58,18 +58,29 @@ public partial class ScreenshotApp
             encoder.Frames.Add(BitmapFrame.Create(page));
             encoder.Save(stream);
         });
-        try
+        AssertOpenBlocked(tiff);
+
+        var apng = Path.Combine(folder, "Animated.png");
+        // A generated one-pixel image with two frames.
+        File.WriteAllBytes(apng, Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAEABAAAUOEd2gAAAAxJREFUeJxj+M/AAAADAQEAyf6S7wAAABpmY1RMAAAAAQAAAAEAAAABAAAAAAAAAAAAAQAEAADLkvcOAAAAEGZkQVQAAAACeJxjYGD4DwABAwEAaL/t9AAAAABJRU5ErkJggg=="));
+        AssertOpenBlocked(apng);
+        Console.WriteLine("Verified in-place JPEG saves, safe retry after a file lock, and protection for multi-frame images.");
+
+        static void AssertOpenBlocked(string file)
         {
-            Images.ReadExternal(tiff);
-            throw new InvalidOperationException("A multi-page TIFF was opened for single-frame replacement.");
+            var bytes = File.ReadAllBytes(file);
+            try
+            {
+                Images.ReadExternal(file);
+                throw new InvalidOperationException("A multi-frame image was opened for single-frame replacement.");
+            }
+            catch (NotSupportedException)
+            {
+                if (!File.ReadAllBytes(file).SequenceEqual(bytes))
+                    throw new InvalidOperationException("Opening an unsupported file modified the file.");
+            }
         }
-        catch (NotSupportedException)
-        {
-            using var stream = File.OpenRead(tiff);
-            if (new TiffBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Count != 2)
-                throw new InvalidOperationException("Checking a multi-page TIFF for external editing lost pages.");
-        }
-        Console.WriteLine("Verified in-place JPEG saves, safe retry after a file lock, and protection for multi-page images.");
 
         static bool Matches(BitmapSource image, int x, uint argb)
         {

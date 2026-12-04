@@ -166,9 +166,8 @@ public partial class EditorWindow
         var center = bounds.IsEmpty ? new Point(annotation.Points[0].X, annotation.Points[0].Y) :
             new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
         var position = _surface.TranslatePoint(center, this);
-        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
-        dialog.Left = Left + (position.X >= ActualWidth / 2 ? 12 : Math.Max(12, ActualWidth - dialog.Width - 12));
-        dialog.Top = Top + 36;
+        dialog.Loaded += (_, _) => dialog.Left = Left +
+            (position.X >= ActualWidth / 2 ? 12 : Math.Max(12, ActualWidth - dialog.ActualWidth - 12));
         dialog.PreviewChanged += preview =>
         {
             _stylePreview = preview;

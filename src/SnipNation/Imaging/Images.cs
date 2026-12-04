@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -95,13 +96,38 @@ internal static class Images
     {
         using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        if (decoder is not (PngBitmapDecoder or JpegBitmapDecoder or BmpBitmapDecoder or GifBitmapDecoder or
-                TiffBitmapDecoder or WmpBitmapDecoder) || decoder.Frames.Count != 1)
-            throw new NotSupportedException("In-place editing requires a single-frame image with a supported encoder.");
+        if (decoder.Frames.Count != 1 || (decoder is PngBitmapDecoder && IsAnimatedPng(stream)))
+            throw new NotSupportedException("In-place editing requires a single-frame image.");
 
+        var format = decoder.CodecInfo.ContainerFormat;
+        try
+        {
+            _ = BitmapEncoder.Create(format).CodecInfo;
+        }
+        catch (Exception error) when (IsFileError(error) || error is ArgumentException or InvalidOperationException)
+        {
+            throw new NotSupportedException("This format does not have an available encoder.", error);
+        }
         var bitmap = decoder.Frames[0];
         bitmap.Freeze();
-        return new ExternalImage(path, bitmap, decoder.CodecInfo.ContainerFormat);
+        return new ExternalImage(path, bitmap, format);
+    }
+
+    private static bool IsAnimatedPng(Stream stream)
+    {
+        // The Windows PNG decoder can expose only the first frame of an animated PNG.
+        stream.Position = 8;
+        Span<byte> header = stackalloc byte[8];
+        while (stream.Position <= stream.Length - header.Length)
+        {
+            stream.ReadExactly(header);
+            if (header[4..].SequenceEqual("acTL"u8))
+                return true;
+            if (header[4..].SequenceEqual("IDAT"u8))
+                break;
+            stream.Seek(BinaryPrimitives.ReadUInt32BigEndian(header) + 4L, SeekOrigin.Current);
+        }
+        return false;
     }
 
     internal static void SaveExternal(ExternalImage image, BitmapSource rendered) =>
